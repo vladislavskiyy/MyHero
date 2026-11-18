@@ -48,155 +48,157 @@ class TaskTile extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             onLongPress: () => onDelete(task),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Цветная “полоса” слева
-                Container(
-                  width: 8,
-                  decoration: BoxDecoration(
-                    color: stripeColor,
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(AppRadii.xl),
-                      bottomLeft: Radius.circular(AppRadii.xl),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Цветная “полоса” слева
+                  Container(
+                    width: 8,
+                    decoration: BoxDecoration(
+                      color: stripeColor,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(AppRadii.xl),
+                        bottomLeft: Radius.circular(AppRadii.xl),
+                      ),
                     ),
                   ),
-                ),
 
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // checkbox в “плашке”
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.pageBg,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Transform.scale(
-                            scale: 1.05,
-                            child: Checkbox(
-                              value: task.isDone,
-                              onChanged: (v) => onToggle(task, v),
-                              activeColor: AppColors.accent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // checkbox в “плашке”
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppColors.pageBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Transform.scale(
+                              scale: 1.05,
+                              child: Checkbox(
+                                value: task.isDone,
+                                onChanged: (v) => onToggle(task, v),
+                                activeColor: AppColors.accent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                side: const BorderSide(color: AppColors.border),
                               ),
-                              side: const BorderSide(color: AppColors.border),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
 
-                        // текст
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                task.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                  decoration: task.isDone
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                ),
-                              ),
-                              if (task.parentTaskId != null) ...[
-                                const SizedBox(height: 4),
+                          // текст
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  parent == null
-                                      ? 'Исходное дело удалено'
-                                      : 'Действие для: ${parent.title}',
+                                  task.title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textMuted,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                    decoration: task.isDone
+                                        ? TextDecoration.lineThrough
+                                        : null,
                                   ),
                                 ),
-                              ],
-                              if (task.estimatedDurationMinutes != null ||
-                                  task.durationMinutes != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Оценка: около ${task.effectiveDurationMinutes} мин',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                              ],
-                              if (task.breakdownSteps.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                for (
-                                  var i = 0;
-                                  i < task.breakdownSteps.length;
-                                  i++
-                                )
-                                  _step(context, state, i),
-                              ],
-                              if (dateText != null) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.calendar_today_rounded,
-                                      size: 14,
+                                if (task.parentTaskId != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    parent == null
+                                        ? 'Исходное дело удалено'
+                                        : 'Действие для: ${parent.title}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
                                       color: AppColors.textMuted,
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      dateText,
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
+                                  ),
+                                ],
+                                if (task.estimatedDurationMinutes != null ||
+                                    task.durationMinutes != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Оценка: около ${task.effectiveDurationMinutes} мин',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                                if (task.breakdownSteps.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  for (
+                                    var i = 0;
+                                    i < task.breakdownSteps.length;
+                                    i++
+                                  )
+                                    _step(context, state, i),
+                                ],
+                                if (dateText != null) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today_rounded,
+                                        size: 14,
                                         color: AppColors.textMuted,
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        dateText,
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
+                            ),
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          // действия
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _IconPillButton(
+                                icon: Icons.edit_rounded,
+                                onTap: () => onEdit(task),
+                                tooltip: 'Редактировать',
+                              ),
+                              const SizedBox(width: 6),
+                              _IconPillButton(
+                                icon: Icons.delete_rounded,
+                                onTap: () => onDelete(task),
+                                tooltip: 'Удалить',
+                                danger: true,
+                              ),
                             ],
                           ),
-                        ),
-
-                        const SizedBox(width: 8),
-
-                        // действия
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _IconPillButton(
-                              icon: Icons.edit_rounded,
-                              onTap: () => onEdit(task),
-                              tooltip: 'Редактировать',
-                            ),
-                            const SizedBox(width: 6),
-                            _IconPillButton(
-                              icon: Icons.delete_rounded,
-                              onTap: () => onDelete(task),
-                              tooltip: 'Удалить',
-                              danger: true,
-                            ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

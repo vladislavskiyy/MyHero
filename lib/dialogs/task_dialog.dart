@@ -10,11 +10,16 @@ import '../theme/app_theme.dart';
 import '../services/notification_service.dart';
 import '../services/task_ai_service.dart';
 
-Future<void> showTaskDialog(BuildContext context, {Task? task}) async {
+Future<void> showTaskDialog(
+  BuildContext context, {
+  Task? task,
+  DateTime? initialDate,
+  String? listId,
+}) async {
   final isEdit = task != null;
 
   final titleController = TextEditingController(text: task?.title ?? '');
-  DateTime? selectedDate = task?.date;
+  DateTime? selectedDate = task?.date ?? initialDate;
   final selectedDeadline = task?.deadline;
 
   String category = task?.category ?? '';
@@ -113,6 +118,7 @@ Future<void> showTaskDialog(BuildContext context, {Task? task}) async {
                         priority: priority,
                         recurrenceType: recurrenceType,
                       ),
+                      listId: listId,
                     );
                   }
 
@@ -260,7 +266,10 @@ class _TaskSheetState extends State<_TaskSheet> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _aiError = 'Не удалось получить оценку: $error');
+      setState(
+        () => _aiError =
+            'Не удалось получить оценку. Проверьте подключение и попробуйте ещё раз.',
+      );
     } finally {
       if (mounted) setState(() => _isGeneratingSuggestion = false);
     }
@@ -592,7 +601,16 @@ class _TaskSheetState extends State<_TaskSheet> {
                       label: 'Длительность',
                       value: _duration,
                       hint: 'Не указано',
-                      items: const [15, 30, 45, 60, 90, 120, 180],
+                      items: {
+                        if (_duration != null) _duration!,
+                        15,
+                        30,
+                        45,
+                        60,
+                        90,
+                        120,
+                        180,
+                      }.toList()..sort(),
                       itemLabel: (m) => '$m минут',
                       icon: Icons.timer_rounded,
                       onChanged: (v) => setState(() => _duration = v),
@@ -609,10 +627,14 @@ class _TaskSheetState extends State<_TaskSheet> {
                     ),
                     const SizedBox(height: 6),
                     _LabeledDropdown<TaskRecurrenceType>(
-                      label: 'Повторение',
+                      label: 'Повторение задач — скоро',
                       value: _recurrenceType,
                       hint: 'Без повтора',
-                      items: TaskRecurrenceType.values,
+                      items: [
+                        TaskRecurrenceType.none,
+                        if (_recurrenceType != TaskRecurrenceType.none)
+                          _recurrenceType,
+                      ],
                       itemLabel: (value) {
                         switch (value) {
                           case TaskRecurrenceType.none:
@@ -626,9 +648,16 @@ class _TaskSheetState extends State<_TaskSheet> {
                         }
                       },
                       icon: Icons.repeat_rounded,
-                      onChanged: (v) => setState(
-                        () => _recurrenceType = v ?? TaskRecurrenceType.none,
-                      ),
+                      onChanged: _recurrenceType == TaskRecurrenceType.none
+                          ? null
+                          : (v) => setState(
+                              () => _recurrenceType =
+                                  v ?? TaskRecurrenceType.none,
+                            ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Для ежедневных повторяющихся действий используйте привычки.',
                     ),
                   ],
                 ),
@@ -875,7 +904,7 @@ class _LabeledDropdown<T> extends StatelessWidget {
   final List<T> items;
   final String Function(T) itemLabel;
   final IconData icon;
-  final ValueChanged<T?> onChanged;
+  final ValueChanged<T?>? onChanged;
 
   const _LabeledDropdown({
     required this.label,

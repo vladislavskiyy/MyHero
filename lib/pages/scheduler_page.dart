@@ -32,7 +32,28 @@ class _SchedulerPageState extends State<SchedulerPage> {
 
   Future<void> _exportJson() async {
     final payload = context.read<AppState>().exportAnalyticsJson();
-    await Clipboard.setData(ClipboardData(text: payload));
+    try {
+      await Clipboard.setData(ClipboardData(text: payload));
+    } catch (_) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Экспорт данных'),
+          content: SizedBox(
+            width: 600,
+            child: SingleChildScrollView(child: SelectableText(payload)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('JSON скопирован в буфер обмена')),

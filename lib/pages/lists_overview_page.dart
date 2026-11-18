@@ -143,28 +143,34 @@ class ToolsOverviewPage extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  // чуть меньше плитки
-                  childAspectRatio: 1.05,
+              LayoutBuilder(
+                builder: (context, constraints) => GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: constraints.maxWidth >= 1000
+                        ? 4
+                        : constraints.maxWidth >= 680
+                        ? 3
+                        : 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    // чуть меньше плитки
+                    mainAxisExtent: 220,
+                  ),
+                  itemCount: tools.length,
+                  itemBuilder: (context, i) {
+                    final t = tools[i];
+                    return _ToolCard(
+                      icon: t.icon,
+                      title: t.title,
+                      subtitle: t.subtitle,
+                      cta: t.cta,
+                      gradient: t.gradient,
+                      onTap: t.onTap,
+                    );
+                  },
                 ),
-                itemCount: tools.length,
-                itemBuilder: (context, i) {
-                  final t = tools[i];
-                  return _ToolCard(
-                    icon: t.icon,
-                    title: t.title,
-                    subtitle: t.subtitle,
-                    cta: t.cta,
-                    gradient: t.gradient,
-                    onTap: t.onTap,
-                  );
-                },
               ),
             ],
           ),

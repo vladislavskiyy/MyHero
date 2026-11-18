@@ -4,6 +4,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 
 import '../firebase_runtime_config.dart';
+import 'firebase_service.dart';
 
 class TaskAiSuggestion {
   final int estimateMinutes;
@@ -113,7 +114,7 @@ class TaskAiService {
       );
     }
 
-    _ensureSupportedPlatform();
+    await _ensureSupportedPlatform();
 
     final request = [
       Content.text(
@@ -159,7 +160,7 @@ class TaskAiService {
       );
     }
 
-    _ensureSupportedPlatform();
+    await _ensureSupportedPlatform();
 
     final conversation = history
         .where((entry) => entry.trim().isNotEmpty)
@@ -201,7 +202,7 @@ class TaskAiService {
     return text;
   }
 
-  void _ensureSupportedPlatform() {
+  Future<void> _ensureSupportedPlatform() async {
     if (kIsWeb) {
       if (webRecaptchaEnterpriseSiteKey.isEmpty) {
         throw StateError(
@@ -209,11 +210,17 @@ class TaskAiService {
           'WEB_RECAPTCHA_ENTERPRISE_SITE_KEY при запуске или сборке приложения.',
         );
       }
+      await FirebaseService.ensureInitialized().timeout(
+        const Duration(seconds: 12),
+      );
       return;
     }
     if (defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError('AI-помощник сейчас подключён для Android и Web.');
     }
+    await FirebaseService.ensureInitialized().timeout(
+      const Duration(seconds: 12),
+    );
   }
 
   Future<GenerateContentResponse> _generateWithFallback({
@@ -222,10 +229,14 @@ class TaskAiService {
     required List<Content> content,
   }) async {
     try {
-      return await primary.generateContent(content);
+      return await primary
+          .generateContent(content)
+          .timeout(const Duration(seconds: 45));
     } on FirebaseAIException catch (error) {
       if (!_isTransientServerError(error)) rethrow;
-      return fallback.generateContent(content);
+      return fallback
+          .generateContent(content)
+          .timeout(const Duration(seconds: 45));
     }
   }
 

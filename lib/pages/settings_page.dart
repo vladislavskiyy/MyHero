@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../widgets/custom_app_bar.dart';
 import '../theme/app_theme.dart';
 import '../state/app_state.dart';
+import '../services/notification_service.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -26,11 +27,10 @@ class SettingsPage extends StatelessWidget {
           _SettingsTile(
             icon: Icons.palette_rounded,
             title: 'Тема приложения',
-            subtitle: state.isDarkMode ? 'Тёмная тема' : 'Светлая тема',
+            subtitle: 'Светлая тема. Выбор темы появится позже.',
             trailing: Switch(
-              value: state.isDarkMode,
-              onChanged: (value) =>
-                  context.read<AppState>().toggleDarkMode(value),
+              value: false,
+              onChanged: null,
               activeThumbColor: AppColors.accent,
             ),
           ),
@@ -38,11 +38,18 @@ class SettingsPage extends StatelessWidget {
           _SettingsTile(
             icon: Icons.notifications_rounded,
             title: 'Уведомления',
-            subtitle: state.notificationsEnabled ? 'Включены' : 'Выключены',
+            subtitle: !NotificationService.isSupported
+                ? 'Доступны в мобильном приложении'
+                : state.notificationsEnabled
+                ? 'Включены'
+                : 'Выключены',
             trailing: Switch(
-              value: state.notificationsEnabled,
-              onChanged: (value) =>
-                  context.read<AppState>().toggleNotifications(value),
+              value:
+                  NotificationService.isSupported && state.notificationsEnabled,
+              onChanged: NotificationService.isSupported
+                  ? (value) =>
+                        context.read<AppState>().toggleNotifications(value)
+                  : null,
               activeThumbColor: AppColors.accent,
             ),
           ),

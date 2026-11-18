@@ -17,24 +17,29 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _loginCtrl = TextEditingController();
-  final _passCtrl  = TextEditingController();
-  bool _loading    = false;
+  final _passCtrl = TextEditingController();
+  bool _loading = false;
 
   Future<void> _submit() async {
     final login = _loginCtrl.text.trim();
-    final pass  = _passCtrl.text;
+    final pass = _passCtrl.text;
     setState(() => _loading = true);
     try {
       await AuthService.signIn(login, pass);
 
       if (!mounted) return;
       context.read<AppState>().setUser(login);
-      Navigator.pushReplacementNamed(context, '/');
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.popUntil((route) => route.isFirst);
+      } else {
+        navigator.pushReplacementNamed('/');
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -58,7 +63,11 @@ class _LoginPageState extends State<LoginPage> {
                   const CircleAvatar(
                     backgroundColor: AppColors.accent,
                     radius: 36,
-                    child: Icon(Icons.lock_outline, size: 36, color: Colors.white),
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 36,
+                      color: Colors.white,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -107,7 +116,9 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: _loading
                         ? null
                         : () => Navigator.pushReplacementNamed(
-                            context, SignupPage.routeName),
+                            context,
+                            SignupPage.routeName,
+                          ),
                     child: const Text('Ещё нет аккаунта? Регистрация'),
                   ),
                 ],

@@ -33,6 +33,7 @@ class _TaskListPageState extends State<TaskListPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<AppState>().selectList(widget.listIndex);
     });
   }
@@ -53,32 +54,40 @@ class _TaskListPageState extends State<TaskListPage> {
   @override
   Widget build(BuildContext context) {
     final st = context.watch<AppState>();
-    final list = st.currentList;
+    final list = st.lists[widget.listIndex];
 
-    final categories = list.tasks
-        .map((t) => t.category)
-        .where((c) => c != null && c.isNotEmpty)
-        .toSet()
-        .cast<String>()
-        .toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final categories =
+        list.tasks
+            .map((t) => t.category)
+            .where((c) => c != null && c.isNotEmpty)
+            .toSet()
+            .cast<String>()
+            .toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     List<Task> filter(List<Task> src) {
       final q = _searchQuery.trim().toLowerCase();
       return src
-          .where((t) => !_isSearching || q.isEmpty || t.title.toLowerCase().contains(q))
-          .where((t) => _categoryFilter == null || t.category == _categoryFilter)
+          .where(
+            (t) =>
+                !_isSearching || q.isEmpty || t.title.toLowerCase().contains(q),
+          )
+          .where(
+            (t) => _categoryFilter == null || t.category == _categoryFilter,
+          )
           .toList()
         ..sort(_compareTasks);
     }
 
-    final pending = filter(st.pending);
-    final completed = filter(st.completed);
+    final pending = filter(list.tasks.where((task) => !task.isDone).toList());
+    final completed = filter(list.tasks.where((task) => task.isDone).toList());
 
     void showXpSnack() {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
-        ..showSnackBar(const SnackBar(content: Text('+5 XP за выполненную задачу!')));
+        ..showSnackBar(
+          const SnackBar(content: Text('+5 XP за выполненную задачу!')),
+        );
     }
 
     return Scaffold(
@@ -87,7 +96,7 @@ class _TaskListPageState extends State<TaskListPage> {
         title: Text(list.name, style: const TextStyle(color: Colors.white)),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showTaskDialog(context),
+        onPressed: () => showTaskDialog(context, listId: list.id),
         backgroundColor: list.color,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
@@ -121,7 +130,10 @@ class _TaskListPageState extends State<TaskListPage> {
                               color: list.color.withAlpha((0.18 * 255).round()),
                             ),
                           ),
-                          child: Icon(Icons.list_alt_rounded, color: list.color),
+                          child: Icon(
+                            Icons.list_alt_rounded,
+                            color: list.color,
+                          ),
                         ),
                         const SizedBox(width: 10),
 
@@ -136,7 +148,9 @@ class _TaskListPageState extends State<TaskListPage> {
                                     autofocus: true,
                                     decoration: InputDecoration(
                                       hintText: 'Поиск задач',
-                                      prefixIcon: const Icon(Icons.search_rounded),
+                                      prefixIcon: const Icon(
+                                        Icons.search_rounded,
+                                      ),
                                       suffixIcon: IconButton(
                                         icon: const Icon(Icons.close_rounded),
                                         onPressed: () => setState(() {
@@ -145,7 +159,8 @@ class _TaskListPageState extends State<TaskListPage> {
                                         }),
                                       ),
                                     ),
-                                    onChanged: (v) => setState(() => _searchQuery = v),
+                                    onChanged: (v) =>
+                                        setState(() => _searchQuery = v),
                                   )
                                 : Row(
                                     key: const ValueKey('titleRow'),
@@ -153,15 +168,22 @@ class _TaskListPageState extends State<TaskListPage> {
                                       Expanded(
                                         child: Text(
                                           'Задачи',
-                                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
                                                 fontWeight: FontWeight.w900,
                                               ),
                                         ),
                                       ),
                                       IconButton(
                                         tooltip: 'Поиск',
-                                        icon: Icon(Icons.search_rounded, color: AppColors.textMuted),
-                                        onPressed: () => setState(() => _isSearching = true),
+                                        icon: Icon(
+                                          Icons.search_rounded,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        onPressed: () =>
+                                            setState(() => _isSearching = true),
                                       ),
                                     ],
                                   ),
@@ -179,8 +201,12 @@ class _TaskListPageState extends State<TaskListPage> {
                             icon: Icons.sort_rounded,
                             label: _sortLabel(_sortOption),
                             onTap: () async {
-                              final next = await _pickSort(context, _sortOption);
-                              if (next != null) setState(() => _sortOption = next);
+                              final next = await _pickSort(
+                                context,
+                                _sortOption,
+                              );
+                              if (next != null && mounted)
+                                setState(() => _sortOption = next);
                             },
                           ),
                         ),
@@ -190,8 +216,13 @@ class _TaskListPageState extends State<TaskListPage> {
                             icon: Icons.sell_rounded,
                             label: _categoryFilter ?? 'Все теги',
                             onTap: () async {
-                              final next = await _pickCategory(context, _categoryFilter, categories);
-                              setState(() => _categoryFilter = next);
+                              final next = await _pickCategory(
+                                context,
+                                _categoryFilter,
+                                categories,
+                              );
+                              if (mounted)
+                                setState(() => _categoryFilter = next);
                             },
                           ),
                         ),
@@ -200,12 +231,21 @@ class _TaskListPageState extends State<TaskListPage> {
                     const SizedBox(height: 10),
 
                     // Краткая статистика
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _MiniStat(label: 'В работе', value: '${pending.length}', color: list.color),
-                        const SizedBox(width: 10),
-                        _MiniStat(label: 'Выполнено', value: '${completed.length}', color: const Color(0xFF10B981)),
-                        const Spacer(),
+                        _MiniStat(
+                          label: 'В работе',
+                          value: '${pending.length}',
+                          color: list.color,
+                        ),
+                        _MiniStat(
+                          label: 'Выполнено',
+                          value: '${completed.length}',
+                          color: const Color(0xFF10B981),
+                        ),
                         TextButton(
                           onPressed: () => setState(() {
                             _isSearching = false;
@@ -231,7 +271,9 @@ class _TaskListPageState extends State<TaskListPage> {
                     if (pending.isEmpty)
                       _EmptyState(
                         title: 'Нет задач',
-                        subtitle: _isSearching || _categoryFilter != null ? 'Попробуй изменить фильтры' : 'Добавь первую задачу',
+                        subtitle: _isSearching || _categoryFilter != null
+                            ? 'Попробуй изменить фильтры'
+                            : 'Добавь первую задачу',
                         color: list.color,
                       )
                     else
@@ -257,23 +299,41 @@ class _TaskListPageState extends State<TaskListPage> {
                           border: Border.all(color: AppColors.border),
                         ),
                         child: Theme(
-                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          data: Theme.of(
+                            context,
+                          ).copyWith(dividerColor: Colors.transparent),
                           child: ExpansionTile(
                             initiallyExpanded: _completedExpanded,
-                            onExpansionChanged: (e) => setState(() => _completedExpanded = e),
-                            tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                            leading: const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981)),
+                            onExpansionChanged: (e) =>
+                                setState(() => _completedExpanded = e),
+                            tilePadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                              8,
+                              0,
+                              8,
+                              12,
+                            ),
+                            leading: const Icon(
+                              Icons.check_circle_rounded,
+                              color: Color(0xFF10B981),
+                            ),
                             title: Text(
                               'Выполненные',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
                                     color: AppColors.textMuted,
                                     fontWeight: FontWeight.w800,
                                   ),
                             ),
                             subtitle: Text(
                               '${completed.length} задач',
-                              style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             children: [
                               for (final t in completed)
@@ -322,14 +382,26 @@ class _TaskListPageState extends State<TaskListPage> {
       context: context,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.xl)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+      ),
       builder: (_) {
         Widget item(SortOption v, String title, IconData icon) {
           final selected = v == current;
           return ListTile(
-            leading: Icon(icon, color: selected ? AppColors.accent : AppColors.textMuted),
-            title: Text(title, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
-            trailing: selected ? const Icon(Icons.check_rounded, color: AppColors.accent) : null,
+            leading: Icon(
+              icon,
+              color: selected ? AppColors.accent : AppColors.textMuted,
+            ),
+            title: Text(
+              title,
+              style: TextStyle(
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+            trailing: selected
+                ? const Icon(Icons.check_rounded, color: AppColors.accent)
+                : null,
             onTap: () => Navigator.pop(context, v),
           );
         }
@@ -339,10 +411,26 @@ class _TaskListPageState extends State<TaskListPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 6),
-              item(SortOption.dateAsc, 'Дата (по возрастанию)', Icons.arrow_upward_rounded),
-              item(SortOption.dateDesc, 'Дата (по убыванию)', Icons.arrow_downward_rounded),
-              item(SortOption.titleAsc, 'Название (A → Z)', Icons.sort_by_alpha_rounded),
-              item(SortOption.titleDesc, 'Название (Z → A)', Icons.sort_by_alpha_rounded),
+              item(
+                SortOption.dateAsc,
+                'Дата (по возрастанию)',
+                Icons.arrow_upward_rounded,
+              ),
+              item(
+                SortOption.dateDesc,
+                'Дата (по убыванию)',
+                Icons.arrow_downward_rounded,
+              ),
+              item(
+                SortOption.titleAsc,
+                'Название (A → Z)',
+                Icons.sort_by_alpha_rounded,
+              ),
+              item(
+                SortOption.titleDesc,
+                'Название (Z → A)',
+                Icons.sort_by_alpha_rounded,
+              ),
               const SizedBox(height: 8),
             ],
           ),
@@ -351,38 +439,73 @@ class _TaskListPageState extends State<TaskListPage> {
     );
   }
 
-  Future<String?> _pickCategory(BuildContext context, String? current, List<String> categories) {
+  Future<String?> _pickCategory(
+    BuildContext context,
+    String? current,
+    List<String> categories,
+  ) {
     return showModalBottomSheet<String?>(
       context: context,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.xl)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.xl),
+      ),
       builder: (_) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: Icon(Icons.all_inclusive_rounded, color: current == null ? AppColors.accent : AppColors.textMuted),
+                leading: Icon(
+                  Icons.all_inclusive_rounded,
+                  color: current == null
+                      ? AppColors.accent
+                      : AppColors.textMuted,
+                ),
                 title: Text(
                   'Все',
-                  style: TextStyle(fontWeight: current == null ? FontWeight.w800 : FontWeight.w600),
+                  style: TextStyle(
+                    fontWeight: current == null
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                  ),
                 ),
-                trailing: current == null ? const Icon(Icons.check_rounded, color: AppColors.accent) : null,
+                trailing: current == null
+                    ? const Icon(Icons.check_rounded, color: AppColors.accent)
+                    : null,
                 onTap: () => Navigator.pop(context, null),
               ),
               if (categories.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
-                  child: Text('Тегов пока нет', style: TextStyle(color: AppColors.textMuted)),
+                  child: Text(
+                    'Тегов пока нет',
+                    style: TextStyle(color: AppColors.textMuted),
+                  ),
                 )
               else
                 ...categories.map((c) {
                   final selected = c == current;
                   return ListTile(
-                    leading: Icon(Icons.sell_rounded, color: selected ? AppColors.accent : AppColors.textMuted),
-                    title: Text(c, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
-                    trailing: selected ? const Icon(Icons.check_rounded, color: AppColors.accent) : null,
+                    leading: Icon(
+                      Icons.sell_rounded,
+                      color: selected ? AppColors.accent : AppColors.textMuted,
+                    ),
+                    title: Text(
+                      c,
+                      style: TextStyle(
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                      ),
+                    ),
+                    trailing: selected
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.accent,
+                          )
+                        : null,
                     onTap: () => Navigator.pop(context, c),
                   );
                 }),
@@ -400,11 +523,7 @@ class _Pill extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _Pill({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _Pill({required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -428,7 +547,10 @@ class _Pill extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             const SizedBox(width: 6),
@@ -471,7 +593,11 @@ class _MiniStat extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             '$label: $value',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: AppColors.textPrimary),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              color: AppColors.textPrimary,
+            ),
           ),
         ],
       ),
@@ -519,12 +645,17 @@ class _EmptyState extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),

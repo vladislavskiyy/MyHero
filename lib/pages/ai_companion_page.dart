@@ -91,7 +91,7 @@ class _AiCompanionPageState extends State<AiCompanionPage> {
           _ChatMessage(
             sender: _Sender.ai,
             text:
-                'Не удалось получить ответ от Gemini. Проверьте подключение и настройки Firebase App Check.\nПодробности: $error',
+                'Не удалось получить ответ. Проверьте подключение к интернету и попробуйте ещё раз.',
           ),
         ),
       );

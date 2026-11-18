@@ -1,16 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-
-import 'firebase_options.dart';
-import 'firebase_runtime_config.dart';
+import 'services/firebase_service.dart';
 import 'services/notification_service.dart';
 import 'services/auth_service.dart';
 import 'state/app_state.dart';
@@ -37,6 +34,7 @@ import 'models/task_list.dart';
 import 'models/journal_entry.dart';
 import 'models/achievement.dart';
 import 'theme/app_theme.dart';
+import 'widgets/adaptive_app_shell.dart';
 import 'pages/inbox_page.dart';
 
 final FlutterSecureStorage _secureStorage = FlutterSecureStorage();
@@ -63,26 +61,6 @@ Future<Uint8List> _loadOrCreateHiveKey() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  if (kIsWeb) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    if (webRecaptchaEnterpriseSiteKey.isNotEmpty) {
-      await FirebaseAppCheck.instance.activate(
-        providerWeb: ReCaptchaEnterpriseProvider(webRecaptchaEnterpriseSiteKey),
-      );
-    }
-  } else if (defaultTargetPlatform == TargetPlatform.android) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-    );
-  }
 
   await Hive.initFlutter();
 
@@ -120,7 +98,32 @@ Future<void> main() async {
       child: const PlannerApp(),
     ),
   );
+  unawaited(
+    FirebaseService.ensureInitialized().catchError((Object error) {
+      if (kDebugMode) debugPrint('AI initialization unavailable: $error');
+    }),
+  );
 }
+
+final Map<String, WidgetBuilder> appRoutes = {
+  LoginPage.routeName: (_) =>
+      const Center(child: SizedBox(width: 480, child: LoginPage())),
+  SignupPage.routeName: (_) =>
+      const Center(child: SizedBox(width: 480, child: SignupPage())),
+  AchievementsPage.routeName: (_) => const AchievementsPage(),
+  StorePage.routeName: (_) => const StorePage(),
+  HabitTrackerPage.routeName: (_) => const HabitTrackerPage(),
+  SettingsPage.routeName: (_) => const SettingsPage(),
+  JournalPage.routeName: (_) => const JournalPage(),
+  SchedulerPage.routeName: (_) => const SchedulerPage(),
+  CalendarPage.routeName: (_) => const CalendarPage(),
+  ProfilePage.routeName: (_) => const ProfilePage(),
+  InboxPage.routeName: (_) => const InboxPage(),
+  TodayPage.routeName: (_) => const TodayPage(),
+
+  // ✅ ДОБАВЬ (можно оставить, пригодится для переходов по имени)
+  AiCompanionPage.routeName: (_) => const AiCompanionPage(),
+};
 
 class PlannerApp extends StatelessWidget {
   const PlannerApp({super.key});
@@ -132,27 +135,11 @@ class PlannerApp extends StatelessWidget {
         box.get('seenOnboarding', defaultValue: false) as bool;
 
     return MaterialApp(
-      title: 'Planner',
+      title: 'MyHero',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       home: hasSeenOnboarding ? const MainPage() : const OnboardingPage(),
-      routes: {
-        LoginPage.routeName: (_) => const LoginPage(),
-        SignupPage.routeName: (_) => const SignupPage(),
-        AchievementsPage.routeName: (_) => const AchievementsPage(),
-        StorePage.routeName: (_) => const StorePage(),
-        HabitTrackerPage.routeName: (_) => const HabitTrackerPage(),
-        SettingsPage.routeName: (_) => const SettingsPage(),
-        JournalPage.routeName: (_) => const JournalPage(),
-        SchedulerPage.routeName: (_) => const SchedulerPage(),
-        CalendarPage.routeName: (_) => const CalendarPage(),
-        ProfilePage.routeName: (_) => const ProfilePage(),
-        InboxPage.routeName: (_) => const InboxPage(),
-        TodayPage.routeName: (_) => const TodayPage(),
-
-        // ✅ ДОБАВЬ (можно оставить, пригодится для переходов по имени)
-        AiCompanionPage.routeName: (_) => const AiCompanionPage(),
-      },
+      routes: appRoutes,
     );
   }
 }
@@ -192,26 +179,29 @@ class OnboardingPage extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               const Text(
-                'Welcome to Planner!',
+                'Добро пожаловать в MyHero',
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 12),
               const Text(
-                'This app helps you plan and track your daily activities',
+                'Задачи, привычки и планирование дня. Данные сохраняются в этом браузере.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16, color: AppColors.textMuted),
               ),
               const SizedBox(height: 28),
               SizedBox(
-                width: double.infinity,
+                width: 360,
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    await Hive.box('settings').put('seenOnboarding', true);
+                    if (!context.mounted) return;
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(builder: (_) => const MainPage()),
                     );
                   },
-                  child: const Text('Start'),
+                  child: const Text('Начать'),
                 ),
               ),
             ],
@@ -230,10 +220,13 @@ class MainPage extends StatefulWidget {
 }
 
 class _MainPageState extends State<MainPage> {
-  int _selectedIndex = 0;
+  final _selectedIndex = ValueNotifier<int>(0);
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _heroController = HeroController();
+  late final _observer = _WorkspaceObserver(_updateBackState);
+  bool _hasNestedRoute = false;
 
-  // ✅ 5 страницы
-  static const List<Widget> _pages = [
+  static const _pages = [
     TodayPage(),
     CalendarPage(),
     ToolsOverviewPage(),
@@ -241,72 +234,78 @@ class _MainPageState extends State<MainPage> {
     ProfilePage(),
   ];
 
+  void _updateBackState() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final canPop = _navigatorKey.currentState?.canPop() ?? false;
+      if (canPop != _hasNestedRoute) setState(() => _hasNestedRoute = canPop);
+    });
+  }
+
   void _onNavTap(int index) {
-    setState(() => _selectedIndex = index);
+    _selectedIndex.value = index;
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _pages),
+  void dispose() {
+    _selectedIndex.dispose();
+    super.dispose();
+  }
 
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.xl),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: AppShadows.card,
-                border: Border.all(color: AppColors.border),
-                borderRadius: BorderRadius.circular(AppRadii.xl),
-              ),
-              child: NavigationBar(
-                height: 64,
-                backgroundColor: Colors.white,
-                elevation: 0,
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _onNavTap,
-                indicatorColor: AppColors.accent.withAlpha(
-                  (0.14 * 255).round(),
-                ),
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.today_outlined),
-                    selectedIcon: Icon(Icons.today_rounded),
-                    label: 'Сегодня',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: Icon(Icons.calendar_month_rounded),
-                    label: 'Календарь',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.apps_outlined),
-                    selectedIcon: Icon(Icons.apps_rounded),
-                    label: 'Инструменты',
-                  ),
-
-                  // ✅ НОВАЯ КНОПКА AI
-                  NavigationDestination(
-                    icon: Icon(Icons.auto_awesome_outlined),
-                    selectedIcon: Icon(Icons.auto_awesome_rounded),
-                    label: 'AI',
-                  ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
-                    label: 'Профиль',
-                  ),
-                ],
-              ),
+  Route<dynamic>? _route(RouteSettings settings) {
+    final builder = settings.name == '/'
+        ? (BuildContext context) => ValueListenableBuilder<int>(
+            valueListenable: _selectedIndex,
+            builder: (context, index, _) => IndexedStack(
+              index: index,
+              children: [
+                for (var i = 0; i < _pages.length; i++)
+                  HeroMode(enabled: i == index, child: _pages[i]),
+              ],
             ),
+          )
+        : appRoutes[settings.name];
+    if (builder == null) return null;
+    return MaterialPageRoute<dynamic>(settings: settings, builder: builder);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: _selectedIndex,
+    builder: (context, index, _) => AdaptiveAppShell(
+      selectedIndex: index,
+      onSelected: _onNavTap,
+      showBottomNavigation: !_hasNestedRoute,
+      child: NavigatorPopHandler<Object?>(
+        onPopWithResult: (result) => _navigatorKey.currentState!.pop(result),
+        child: HeroControllerScope(
+          controller: _heroController,
+          child: Navigator(
+            key: _navigatorKey,
+            observers: [_observer],
+            onGenerateRoute: _route,
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+class _WorkspaceObserver extends NavigatorObserver {
+  _WorkspaceObserver(this.onChanged);
+  final VoidCallback onChanged;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      onChanged();
 }

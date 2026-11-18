@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../models/achievement.dart';
 import '../widgets/custom_app_bar.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive_layout.dart';
 
 class AchievementsPage extends StatelessWidget {
   static const routeName = '/achievements';
@@ -18,7 +19,9 @@ class AchievementsPage extends StatelessWidget {
 
     final unlockedCount = achievements.where((a) => a.isUnlocked).length;
     final total = achievements.length;
-    final headerProgress = total == 0 ? 0.0 : (unlockedCount / total).clamp(0.0, 1.0);
+    final headerProgress = total == 0
+        ? 0.0
+        : (unlockedCount / total).clamp(0.0, 1.0);
 
     return Scaffold(
       appBar: const CustomAppBar(
@@ -40,19 +43,24 @@ class AchievementsPage extends StatelessWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.84,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+              sliver: SliverLayoutBuilder(
+                builder: (context, constraints) => SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount:
+                        constraints.crossAxisExtent >=
+                            AppLayout.columnsBreakpoint
+                        ? 4
+                        : constraints.crossAxisExtent >= 680
+                        ? 3
+                        : 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 260,
+                  ),
+                  delegate: SliverChildBuilderDelegate((context, index) {
                     final a = achievements[index];
                     return _AchievementCard(achievement: a, state: st);
-                  },
-                  childCount: achievements.length,
+                  }, childCount: achievements.length),
                 ),
               ),
             ),
@@ -89,7 +97,10 @@ class _AchievementsHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
             ),
-            child: const Icon(Icons.emoji_events_rounded, color: AppColors.accent),
+            child: const Icon(
+              Icons.emoji_events_rounded,
+              color: AppColors.accent,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -128,10 +139,7 @@ class _AchievementCard extends StatelessWidget {
   final Achievement achievement;
   final AppState state;
 
-  const _AchievementCard({
-    required this.achievement,
-    required this.state,
-  });
+  const _AchievementCard({required this.achievement, required this.state});
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +159,9 @@ class _AchievementCard extends StatelessWidget {
           // Лёгкая подсказка без отдельного экрана
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(unlocked ? 'Достижение уже открыто ✅' : 'Прогресс: $percent%'),
+              content: Text(
+                unlocked ? 'Достижение уже открыто ✅' : 'Прогресс: $percent%',
+              ),
               duration: const Duration(seconds: 1),
             ),
           );
@@ -180,20 +190,29 @@ class _AchievementCard extends StatelessWidget {
                         border: Border.all(color: AppColors.border),
                       ),
                       child: Icon(
-                        unlocked ? Icons.emoji_events_rounded : Icons.lock_rounded,
-                        color: unlocked ? const Color(0xFFF59E0B) : AppColors.textMuted,
+                        unlocked
+                            ? Icons.emoji_events_rounded
+                            : Icons.lock_rounded,
+                        color: unlocked
+                            ? const Color(0xFFF59E0B)
+                            : AppColors.textMuted,
                       ),
                     ),
                     const Spacer(),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: unlocked
                             ? const Color(0x1622C55E)
                             : const Color(0x14000000),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: unlocked ? const Color(0x3322C55E) : AppColors.border,
+                          color: unlocked
+                              ? const Color(0x3322C55E)
+                              : AppColors.border,
                         ),
                       ),
                       child: Text(
@@ -201,7 +220,9 @@ class _AchievementCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: unlocked ? const Color(0xFF16A34A) : AppColors.textPrimary,
+                          color: unlocked
+                              ? const Color(0xFF16A34A)
+                              : AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -214,9 +235,9 @@ class _AchievementCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 6),
 
@@ -224,9 +245,9 @@ class _AchievementCard extends StatelessWidget {
                   a.description,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontSize: 12.5,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontSize: 12.5),
                 ),
 
                 const Spacer(),
@@ -247,20 +268,24 @@ class _AchievementCard extends StatelessWidget {
                   Text(
                     unlocked ? 'Выполнено ✅' : 'Осталось: ${100 - percent}%',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: unlocked ? const Color(0xFF16A34A) : AppColors.textMuted,
-                        ),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: unlocked
+                          ? const Color(0xFF16A34A)
+                          : AppColors.textMuted,
+                    ),
                   ),
                 ] else ...[
                   // Для level-достижений без прогресс-бара
                   Text(
                     unlocked ? 'Достигнуто ✅' : 'Открывается по уровню',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: unlocked ? const Color(0xFF16A34A) : AppColors.textMuted,
-                        ),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: unlocked
+                          ? const Color(0xFF16A34A)
+                          : AppColors.textMuted,
+                    ),
                   ),
                 ],
               ],

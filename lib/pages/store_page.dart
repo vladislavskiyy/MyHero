@@ -40,7 +40,10 @@ class StorePage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: const Icon(Icons.swap_horiz_rounded, color: AppColors.accent),
+                      child: const Icon(
+                        Icons.swap_horiz_rounded,
+                        color: AppColors.accent,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -54,7 +57,10 @@ class StorePage extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             '10 XP = 1 монета • Баланс: ${st.xpBalance} XP',
-                            style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12.5,
+                            ),
                           ),
                         ],
                       ),
@@ -140,6 +146,9 @@ class _StoreItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = context.watch<AppState>();
     final purchased = st.isPurchased(id);
+    final available = id == 'xp_booster' || id == 'extra_life';
+    final needsLife =
+        id != 'extra_life' || st.habits.any((habit) => habit.lives < 3);
 
     return Container(
       decoration: AppDecorations.card(),
@@ -162,11 +171,21 @@ class _StoreItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    '$price монет • Баланс: ${st.coins}',
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                    !available
+                        ? 'Появится в следующей версии'
+                        : !needsLife
+                        ? 'У привычек полный запас жизней'
+                        : '$price монет • Баланс: ${st.coins}',
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12.5,
+                    ),
                   ),
                 ],
               ),
@@ -176,7 +195,7 @@ class _StoreItem extends StatelessWidget {
               width: 110, // важно: фиксируем ширину
               height: 40,
               child: FilledButton(
-                onPressed: purchased
+                onPressed: purchased || !available || !needsLife
                     ? null
                     : () {
                         final ok = st.purchaseItem(id, price);
@@ -188,7 +207,6 @@ class _StoreItem extends StatelessWidget {
                         }
 
                         if (id == 'xp_booster') {
-                          st.addXp(50);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('+50 XP получено!')),
                           );
@@ -198,7 +216,15 @@ class _StoreItem extends StatelessWidget {
                           );
                         }
                       },
-                child: Text(purchased ? 'Куплено' : 'Купить'),
+                child: Text(
+                  !available
+                      ? 'Скоро'
+                      : purchased
+                      ? 'Куплено'
+                      : !needsLife
+                      ? 'Не нужно'
+                      : 'Купить',
+                ),
               ),
             ),
           ],

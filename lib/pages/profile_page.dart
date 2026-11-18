@@ -14,6 +14,7 @@ import 'login_page.dart';
 import 'signup_page.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/responsive_layout.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -55,7 +56,10 @@ class ProfilePage extends StatelessWidget {
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: AppShadows.card,
                         ),
-                        child: const Icon(Icons.person_rounded, color: Colors.white),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Text(
@@ -65,18 +69,20 @@ class ProfilePage extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Авторизуйтесь, чтобы видеть прогресс, достижения и статистику.',
+                        'Это локальный профиль. Задачи и дневник остаются в этом браузере, без синхронизации с другими устройствами.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 18),
                       FilledButton(
-                        onPressed: () => Navigator.pushNamed(context, LoginPage.routeName),
+                        onPressed: () =>
+                            Navigator.pushNamed(context, LoginPage.routeName),
                         child: const Text('Войти'),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
-                        onPressed: () => Navigator.pushNamed(context, SignupPage.routeName),
+                        onPressed: () =>
+                            Navigator.pushNamed(context, SignupPage.routeName),
                         child: const Text('Зарегистрироваться'),
                       ),
                     ],
@@ -91,6 +97,104 @@ class ProfilePage extends StatelessWidget {
 
     final email = st.currentUser ?? '';
 
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileHeader(email: email, level: st.level, xp: st.xpBalance),
+        const SizedBox(height: 12),
+
+        _XpCard(
+          level: st.level,
+          xpInLevel: st.xpInLevel,
+          xpToNext: st.xpToNextLevel,
+          progress: (st.xpRequiredForNextLevel == 0)
+              ? 0
+              : (st.xpProgressInLevel / st.xpRequiredForNextLevel).clamp(
+                  0.0,
+                  1.0,
+                ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+    final overview = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle(title: 'Статистика'),
+        const SizedBox(height: 10),
+
+        _StatsGrid(
+          totalTasks: st.lists.fold<int>(0, (sum, l) => sum + l.tasks.length),
+          doneTasks: st.lists.fold<int>(
+            0,
+            (sum, l) => sum + l.tasks.where((t) => t.isDone).length,
+          ),
+          coins: st.coins,
+        ),
+        const SizedBox(height: 16),
+
+        const _SectionTitle(title: 'Продуктивность'),
+        const SizedBox(height: 10),
+        Container(
+          decoration: AppDecorations.card(),
+          padding: const EdgeInsets.all(14),
+          child: const ProductivityChart(),
+        ),
+        const SizedBox(height: 10),
+
+        _MetaRow(
+          left: 'Среднее / день',
+          right: st.averagePerDay().toStringAsFixed(1),
+        ),
+        const SizedBox(height: 8),
+        _MetaRow(
+          left: 'Макс. серия (неделя)',
+          right: '${st.maxStreakThisWeek()}',
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle(title: 'Действия'),
+        const SizedBox(height: 10),
+
+        _ActionTile(
+          icon: Icons.emoji_events_rounded,
+          title: 'Достижения',
+          subtitle: 'Твои награды и прогресс',
+          onTap: () => Navigator.pushNamed(context, AchievementsPage.routeName),
+        ),
+        const SizedBox(height: 10),
+        _ActionTile(
+          icon: Icons.store_rounded,
+          title: 'Магазин',
+          subtitle: 'Потрать монеты на улучшения',
+          onTap: () => Navigator.pushNamed(context, StorePage.routeName),
+        ),
+        const SizedBox(height: 10),
+        _ActionTile(
+          icon: Icons.settings_rounded,
+          title: 'Настройки',
+          subtitle: 'Оформление и параметры',
+          onTap: () => Navigator.pushNamed(context, SettingsPage.routeName),
+        ),
+        const SizedBox(height: 18),
+
+        _DangerButton(
+          label: 'Выйти из аккаунта',
+          onPressed: () async {
+            // ignore: use_build_context_synchronously
+            final nav = Navigator.of(context);
+            await AuthService.signOut();
+            if (!context.mounted) return;
+            context.read<AppState>().setUser(null);
+            nav.pushReplacementNamed(LoginPage.routeName);
+          },
+        ),
+      ],
+    );
     return Scaffold(
       appBar: const CustomAppBar(
         title: Text('Профиль', style: TextStyle(color: Colors.white)),
@@ -99,91 +203,13 @@ class ProfilePage extends StatelessWidget {
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _ProfileHeader(email: email, level: st.level, xp: st.xpBalance),
-              const SizedBox(height: 12),
-
-              _XpCard(
-                level: st.level,
-                xpInLevel: st.xpInLevel,
-                xpToNext: st.xpToNextLevel,
-                progress: (st.xpRequiredForNextLevel == 0)
-                    ? 0
-                    : (st.xpProgressInLevel / st.xpRequiredForNextLevel).clamp(0.0, 1.0),
-              ),
-              const SizedBox(height: 12),
-
-              const _SectionTitle(title: 'Статистика'),
-              const SizedBox(height: 10),
-
-              _StatsGrid(
-                totalTasks: st.lists.fold<int>(0, (sum, l) => sum + l.tasks.length),
-                doneTasks: st.lists.fold<int>(
-                  0,
-                  (sum, l) => sum + l.tasks.where((t) => t.isDone).length,
-                ),
-                coins: st.coins,
-              ),
-              const SizedBox(height: 16),
-
-              const _SectionTitle(title: 'Продуктивность'),
-              const SizedBox(height: 10),
-              Container(
-                decoration: AppDecorations.card(),
-                padding: const EdgeInsets.all(14),
-                child: const ProductivityChart(),
-              ),
-              const SizedBox(height: 10),
-
-              _MetaRow(
-                left: 'Среднее / день',
-                right: st.averagePerDay().toStringAsFixed(1),
-              ),
-              const SizedBox(height: 8),
-              _MetaRow(
-                left: 'Макс. серия (неделя)',
-                right: '${st.maxStreakThisWeek()}',
-              ),
-              const SizedBox(height: 18),
-
-              const _SectionTitle(title: 'Действия'),
-              const SizedBox(height: 10),
-
-              _ActionTile(
-                icon: Icons.emoji_events_rounded,
-                title: 'Достижения',
-                subtitle: 'Твои награды и прогресс',
-                onTap: () => Navigator.pushNamed(context, AchievementsPage.routeName),
-              ),
-              const SizedBox(height: 10),
-              _ActionTile(
-                icon: Icons.store_rounded,
-                title: 'Магазин',
-                subtitle: 'Потрать монеты на улучшения',
-                onTap: () => Navigator.pushNamed(context, StorePage.routeName),
-              ),
-              const SizedBox(height: 10),
-              _ActionTile(
-                icon: Icons.settings_rounded,
-                title: 'Настройки',
-                subtitle: 'Оформление и параметры',
-                onTap: () => Navigator.pushNamed(context, SettingsPage.routeName),
-              ),
-              const SizedBox(height: 18),
-
-              _DangerButton(
-                label: 'Выйти из аккаунта',
-                onPressed: () async {
-                  // ignore: use_build_context_synchronously
-                  final nav = Navigator.of(context);
-                  await AuthService.signOut();
-                  context.read<AppState>().setUser(null);
-                  nav.pushReplacementNamed(LoginPage.routeName);
-                },
-              ),
-            ],
+          child: ResponsiveColumns(
+            primary: overview,
+            secondary: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [header, const SizedBox(height: 20), actions],
+            ),
+            compactChildren: [header, overview, actions],
           ),
         ),
       ),
@@ -224,12 +250,18 @@ class _ProfileHeader extends StatelessWidget {
             Positioned(
               top: -40,
               right: -40,
-              child: _BlurBlob(color: Colors.white.withAlpha((0.18 * 255).round()), size: 140),
+              child: _BlurBlob(
+                color: Colors.white.withAlpha((0.18 * 255).round()),
+                size: 140,
+              ),
             ),
             Positioned(
               bottom: -45,
               left: -45,
-              child: _BlurBlob(color: Colors.white.withAlpha((0.12 * 255).round()), size: 160),
+              child: _BlurBlob(
+                color: Colors.white.withAlpha((0.12 * 255).round()),
+                size: 160,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -241,9 +273,15 @@ class _ProfileHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white.withAlpha((0.18 * 255).round()),
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Colors.white.withAlpha((0.22 * 255).round())),
+                      border: Border.all(
+                        color: Colors.white.withAlpha((0.22 * 255).round()),
+                      ),
                     ),
-                    child: const Icon(Icons.person_rounded, color: Colors.white, size: 30),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: Colors.white,
+                      size: 30,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -254,7 +292,8 @@ class _ProfileHeader extends StatelessWidget {
                           email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -262,8 +301,11 @@ class _ProfileHeader extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           'Уровень $level • XP $xp',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.white.withAlpha((0.85 * 255).round()),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Colors.white.withAlpha(
+                                  (0.85 * 255).round(),
+                                ),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
                               ),
@@ -304,10 +346,18 @@ class _XpCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Прогресс уровня', style: Theme.of(context).textTheme.titleMedium),
-              const Spacer(),
+              Expanded(
+                child: Text(
+                  'Прогресс уровня',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.pageBg,
                   borderRadius: BorderRadius.circular(999),
@@ -375,11 +425,23 @@ class _StatsGrid extends StatelessWidget {
       mainAxisSpacing: 10,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.0,
+      mainAxisExtent: 144,
       children: [
-        _MiniStatCard(icon: Icons.list_alt_rounded, label: 'Задач', value: '$totalTasks'),
-        _MiniStatCard(icon: Icons.check_circle_rounded, label: 'Готово', value: '$doneTasks'),
-        _MiniStatCard(icon: Icons.monetization_on_rounded, label: 'Монеты', value: '$coins'),
+        _MiniStatCard(
+          icon: Icons.list_alt_rounded,
+          label: 'Задач',
+          value: '$totalTasks',
+        ),
+        _MiniStatCard(
+          icon: Icons.check_circle_rounded,
+          label: 'Готово',
+          value: '$doneTasks',
+        ),
+        _MiniStatCard(
+          icon: Icons.monetization_on_rounded,
+          label: 'Монеты',
+          value: '$coins',
+        ),
       ],
     );
   }
@@ -459,17 +521,17 @@ class _MetaRow extends StatelessWidget {
           Text(
             left,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const Spacer(),
           Text(
             right,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
@@ -538,7 +600,10 @@ class _ActionTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted.withAlpha((0.9 * 255).round())),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted.withAlpha((0.9 * 255).round()),
+              ),
             ],
           ),
         ),
@@ -551,10 +616,7 @@ class _DangerButton extends StatelessWidget {
   final String label;
   final Future<void> Function() onPressed;
 
-  const _DangerButton({
-    required this.label,
-    required this.onPressed,
-  });
+  const _DangerButton({required this.label, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -582,10 +644,7 @@ class _BlurBlob extends StatelessWidget {
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }

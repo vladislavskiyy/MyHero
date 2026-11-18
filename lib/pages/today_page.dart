@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/custom_app_bar.dart';
 import '../widgets/task_tile.dart';
 import '../widgets/day_plan_editor.dart';
+import '../widgets/responsive_layout.dart';
 
 class TodayPage extends StatefulWidget {
   const TodayPage({super.key});
@@ -19,6 +20,8 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
+  final _planKey = GlobalKey();
+  final _tasksKey = GlobalKey();
   @override
   void initState() {
     super.initState();
@@ -60,153 +63,170 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         .where((habit) => !habit.isDoneOn(today))
         .take(3)
         .toList();
+    final summary = _TodaySummaryCard(
+      dateLabel: _formatDate(today),
+      pendingCount: pending.length,
+      doneCount: completed.length,
+      habitsCount: habitsForToday.length,
+      level: st.level,
+      xp: st.xpBalance,
+    );
+    final plan = DayPlanEditor(
+      key: _planKey,
+      day: today,
+      showAcceptedTasks: false,
+    );
+    final habits = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (habitsForToday.isNotEmpty) ...[
+          _SectionHeader(
+            title: 'Привычки сегодня',
+            subtitle: '${habitsForToday.length} к выполнению',
+          ),
+          const SizedBox(height: 8),
+          ...habitsForToday.map((habit) {
+            final done = habit.isDoneOn(today);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadii.xl),
+                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.card,
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: habit.color.withAlpha((0.12 * 255).round()),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: habit.color.withAlpha((0.18 * 255).round()),
+                    ),
+                  ),
+                  child: Icon(habit.icon, color: habit.color),
+                ),
+                title: Text(
+                  habit.title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                subtitle: Text(
+                  '${st.habitCurrentStreak(habit)} дней подряд',
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                trailing: Checkbox(
+                  value: done,
+                  onChanged: (_) async {
+                    final wasDone = habit.isDoneOn(today);
+                    await st.toggleHabitDay(habit, today);
+                    if (!context.mounted) return;
+                    if (!wasDone &&
+                        st.habits.any(
+                          (h) => h.id == habit.id && h.isDoneOn(today),
+                        )) {
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          const SnackBar(content: Text('+2 XP за привычку!')),
+                        );
+                    }
+                  },
+                  activeColor: habit.color,
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+    final tasks = Column(
+      key: _tasksKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeader(
+          title: 'Рабочий список дня',
+          subtitle: '${pending.length} активных · ${completed.length} готово',
+        ),
+        const SizedBox(height: 8),
+        if (acceptedReview == null)
+          const Text(
+            'Принятого плана на сегодня пока нет. Задачи появятся здесь после подтверждения плана.',
+          )
+        else if (acceptedReview.entries.isEmpty)
+          const Text(
+            'Принят пустой план. Можно отредактировать его и добавить задачи.',
+          )
+        else
+          for (final entry in acceptedReview.entries)
+            if (entry.task == null)
+              Container(
+                key: ValueKey('working-task-${entry.id}'),
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.all(14),
+                decoration: AppDecorations.card(),
+                child: Text(
+                  'Задача «${entry.title}» удалена. Исправьте принятый план.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              )
+            else
+              _taskTile(
+                st,
+                entry.task!,
+                key: ValueKey('working-task-${entry.id}'),
+              ),
+        const SizedBox(height: 16),
+        Material(
+          color: Colors.transparent,
+          child: ExpansionTile(
+            key: const ValueKey('other-tasks'),
+            title: Text('Остальные задачи (${otherTasks.length})'),
+            subtitle: const Text(
+              'Задачи вне принятого плана, включая другие дни',
+            ),
+            children: [for (final task in otherTasks) _taskTile(st, task)],
+          ),
+        ),
+      ],
+    );
     return Scaffold(
       appBar: const CustomAppBar(
         title: Text('Сегодня', style: TextStyle(color: Colors.white)),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showTaskDialog(context),
+        onPressed: () => showTaskDialog(context, listId: AppState.inboxId),
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text('Задача', style: TextStyle(color: Colors.white)),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _TodaySummaryCard(
-                dateLabel: _formatDate(today),
-                pendingCount: pending.length,
-                doneCount: completed.length,
-                habitsCount: habitsForToday.length,
-                level: st.level,
-                xp: st.xpBalance,
-              ),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          child: ResponsiveColumns(
+            primary: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [summary, const SizedBox(height: 24), tasks],
+            ),
+            secondary: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [plan, const SizedBox(height: 20), habits],
+            ),
+            compactChildren: [
+              summary,
               const SizedBox(height: 14),
-
-              DayPlanEditor(day: today, showAcceptedTasks: false),
+              plan,
               const SizedBox(height: 14),
-
-              if (habitsForToday.isNotEmpty) ...[
-                _SectionHeader(
-                  title: 'Привычки сегодня',
-                  subtitle: '${habitsForToday.length} к выполнению',
-                ),
-                const SizedBox(height: 8),
-                ...habitsForToday.map((habit) {
-                  final done = habit.isDoneOn(today);
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadii.xl),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppShadows.card,
-                    ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      leading: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: habit.color.withAlpha((0.12 * 255).round()),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: habit.color.withAlpha((0.18 * 255).round()),
-                          ),
-                        ),
-                        child: Icon(habit.icon, color: habit.color),
-                      ),
-                      title: Text(
-                        habit.title,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      subtitle: Text(
-                        '${st.habitCurrentStreak(habit)} дней подряд',
-                        style: const TextStyle(color: AppColors.textMuted),
-                      ),
-                      trailing: Checkbox(
-                        value: done,
-                        onChanged: (_) async {
-                          final wasDone = habit.isDoneOn(today);
-                          await st.toggleHabitDay(habit, today);
-                          if (!context.mounted) return;
-                          if (!wasDone &&
-                              st.habits.any(
-                                (h) => h.id == habit.id && h.isDoneOn(today),
-                              )) {
-                            ScaffoldMessenger.of(context)
-                              ..clearSnackBars()
-                              ..showSnackBar(
-                                const SnackBar(
-                                  content: Text('+2 XP за привычку!'),
-                                ),
-                              );
-                          }
-                        },
-                        activeColor: habit.color,
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 12),
-              ],
-
-              _SectionHeader(
-                title: 'Рабочий список дня',
-                subtitle:
-                    '${pending.length} активных · ${completed.length} готово',
-              ),
-              const SizedBox(height: 8),
-              if (acceptedReview == null)
-                const Text(
-                  'Принятого плана на сегодня пока нет. Задачи появятся здесь после подтверждения плана.',
-                )
-              else if (acceptedReview.entries.isEmpty)
-                const Text(
-                  'Принят пустой план. Можно отредактировать его и добавить задачи.',
-                )
-              else
-                for (final entry in acceptedReview.entries)
-                  if (entry.task == null)
-                    Container(
-                      key: ValueKey('working-task-${entry.id}'),
-                      margin: const EdgeInsets.symmetric(vertical: 6),
-                      padding: const EdgeInsets.all(14),
-                      decoration: AppDecorations.card(),
-                      child: Text(
-                        'Задача «${entry.title}» удалена. Исправьте принятый план.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    )
-                  else
-                    _taskTile(
-                      st,
-                      entry.task!,
-                      key: ValueKey('working-task-${entry.id}'),
-                    ),
-              const SizedBox(height: 16),
-              Material(
-                color: Colors.transparent,
-                child: ExpansionTile(
-                  key: const ValueKey('other-tasks'),
-                  title: Text('Остальные задачи (${otherTasks.length})'),
-                  subtitle: const Text(
-                    'Задачи вне принятого плана, включая другие дни',
-                  ),
-                  children: [
-                    for (final task in otherTasks) _taskTile(st, task),
-                  ],
-                ),
-              ),
+              habits,
+              tasks,
             ],
           ),
         ),

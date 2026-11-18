@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:crypto/crypto.dart';
@@ -6,6 +5,16 @@ import 'package:crypto/crypto.dart';
 class AuthService {
   static const _boxName = 'authBox';
   static const _sessionKey = '__current_user';
+
+  static String _login(String value) {
+    final login = value.trim();
+    if (login.isEmpty || login.startsWith('__') || login.length > 100) {
+      throw ArgumentError(
+        'Введите имя профиля от 1 до 100 символов без префикса __.',
+      );
+    }
+    return login;
+  }
 
   static Future<void> init() async {
     await Hive.openBox<String>(_boxName);
@@ -17,6 +26,8 @@ class AuthService {
   }
 
   static Future<void> signUp(String login, String password) async {
+    login = _login(login);
+    if (password.isEmpty) throw ArgumentError('Введите пароль.');
     final box = Hive.box<String>(_boxName);
     if (box.containsKey(login)) {
       throw Exception('Пользователь $login уже зарегистрирован');
@@ -26,6 +37,7 @@ class AuthService {
   }
 
   static Future<void> signIn(String login, String password) async {
+    login = _login(login);
     final box = Hive.box<String>(_boxName);
     final storedHash = box.get(login);
     if (storedHash == null) {

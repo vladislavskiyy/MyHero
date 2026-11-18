@@ -19,6 +19,7 @@ class InboxPage extends StatefulWidget {
 
 class _InboxPageState extends State<InboxPage> {
   final _ctrl = TextEditingController();
+  bool _adding = false;
 
   @override
   void dispose() {
@@ -29,13 +30,6 @@ class _InboxPageState extends State<InboxPage> {
   @override
   Widget build(BuildContext context) {
     final st = context.watch<AppState>();
-
-    // гарантируем, что currentList = inbox (чтобы edit/update работали ожидаемо)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (st.currentList.id != AppState.inboxId) {
-        st.selectListById(AppState.inboxId);
-      }
-    });
 
     final inbox = st.inboxList;
     final pending = inbox.tasks.where((t) => !t.isDone).toList();
@@ -67,7 +61,10 @@ class _InboxPageState extends State<InboxPage> {
                           borderRadius: BorderRadius.circular(AppRadii.l),
                           borderSide: BorderSide.none,
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                       onSubmitted: (_) => _quickAdd(context),
                     ),
@@ -83,7 +80,7 @@ class _InboxPageState extends State<InboxPage> {
                           borderRadius: BorderRadius.circular(AppRadii.l),
                         ),
                       ),
-                      onPressed: () => _quickAdd(context),
+                      onPressed: _adding ? null : () => _quickAdd(context),
                       child: const Icon(Icons.add_rounded),
                     ),
                   ),
@@ -102,9 +99,9 @@ class _InboxPageState extends State<InboxPage> {
                         'Пока пусто. Скидывай сюда всё, что нужно сделать — разберём позже 🙂',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textMuted,
-                              height: 1.3,
-                            ),
+                          color: AppColors.textMuted,
+                          height: 1.3,
+                        ),
                       ),
                     ),
                   ],
@@ -122,9 +119,9 @@ class _InboxPageState extends State<InboxPage> {
                     Text(
                       'Выполненные',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: AppColors.textMuted,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     for (final t in done)
@@ -143,7 +140,7 @@ class _InboxPageState extends State<InboxPage> {
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.accent,
-        onPressed: () => showTaskDialog(context),
+        onPressed: () => showTaskDialog(context, listId: AppState.inboxId),
         child: const Icon(Icons.edit_rounded),
       ),
     );
@@ -151,17 +148,29 @@ class _InboxPageState extends State<InboxPage> {
 
   Future<void> _quickAdd(BuildContext context) async {
     final title = _ctrl.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty || _adding) return;
+    setState(() => _adding = true);
 
     final st = context.read<AppState>();
-    await st.addTaskToInbox(
-      Task(
-        id: DateTime.now().toIso8601String(),
-        title: title,
-        // MVP: можно сразу дать дефолтную длительность, чтобы планировщик работал лучше
-        durationMinutes: 25,
-      ),
-    );
-    _ctrl.clear();
+    try {
+      await st.addTaskToInbox(
+        Task(
+          id: DateTime.now().toIso8601String(),
+          title: title,
+          // MVP: можно сразу дать дефолтную длительность, чтобы планировщик работал лучше
+          durationMinutes: 25,
+        ),
+      );
+      if (mounted) _ctrl.clear();
+    } catch (_) {
+      if (context.mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось сохранить задачу. Попробуйте ещё раз.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
   }
 }

@@ -39,81 +39,81 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
         leading: const BackButton(color: Colors.white),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header card
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadii.xl),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: AppShadows.card,
-                ),
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: h.color.withAlpha((0.12 * 255).round()),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: h.color.withAlpha((0.18 * 255).round()),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header card
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadii.xl),
+                    border: Border.all(color: AppColors.border),
+                    boxShadow: AppShadows.card,
+                  ),
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: h.color.withAlpha((0.12 * 255).round()),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: h.color.withAlpha((0.18 * 255).round()),
+                          ),
+                        ),
+                        child: Icon(h.icon, color: h.color),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Статистика',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.textPrimary,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _StatChip(
+                                  color: h.color,
+                                  label: 'Серия: $streak',
+                                  icon: Icons.local_fire_department_rounded,
+                                ),
+                                _StatChip(
+                                  color: const Color(0xFF10B981),
+                                  label: 'Месяц: $monthDone',
+                                  icon: Icons.calendar_month_rounded,
+                                ),
+                                _StatChip(
+                                  color: const Color(0xFFF59E0B),
+                                  label: 'Жизни: ${h.lives}',
+                                  icon: Icons.favorite_rounded,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      child: Icon(h.icon, color: h.color),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Статистика',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: AppColors.textPrimary,
-                                ),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              _StatChip(
-                                color: h.color,
-                                label: 'Серия: $streak',
-                                icon: Icons.local_fire_department_rounded,
-                              ),
-                              _StatChip(
-                                color: const Color(0xFF10B981),
-                                label: 'Месяц: $monthDone',
-                                icon: Icons.calendar_month_rounded,
-                              ),
-                              _StatChip(
-                                color: const Color(0xFFF59E0B),
-                                label: 'Жизни: ${h.lives}',
-                                icon: Icons.favorite_rounded,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              // Calendar card
-              Expanded(
-                child: Container(
+                // Calendar card
+                Container(
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(AppRadii.xl),
@@ -125,6 +125,9 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     firstDay: DateTime.utc(2020),
                     lastDay: DateTime.utc(2030),
                     focusedDay: _focusedDay,
+                    enabledDayPredicate: (day) => !DateUtils.dateOnly(
+                      day,
+                    ).isAfter(DateUtils.dateOnly(DateTime.now())),
                     selectedDayPredicate: (day) => isSameDay(day, _selectedDay),
                     onDaySelected: (selectedDay, focusedDay) {
                       setState(() {
@@ -228,49 +231,50 @@ class _HabitDetailPageState extends State<HabitDetailPage> {
                     ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              // Footer hint
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.pageBg,
-                  borderRadius: BorderRadius.circular(AppRadii.xl),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: AppColors.textMuted,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Нажми на день, чтобы отметить выполнение привычки.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textMuted,
-                          fontWeight: FontWeight.w600,
+                // Footer hint
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.pageBg,
+                    borderRadius: BorderRadius.circular(AppRadii.xl),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Нажми на день, чтобы отметить выполнение привычки.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      '${selected.day.toString().padLeft(2, '0')}.${selected.month.toString().padLeft(2, '0')}',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w900,
+                      const SizedBox(width: 10),
+                      Text(
+                        '${selected.day.toString().padLeft(2, '0')}.${selected.month.toString().padLeft(2, '0')}',
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

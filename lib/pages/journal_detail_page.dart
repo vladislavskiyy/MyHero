@@ -1,10 +1,12 @@
 // lib/pages/journal_detail_page.dart
 
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../state/app_state.dart';
 
 import '../models/journal_entry.dart';
 import '../widgets/custom_app_bar.dart';
+import '../widgets/journal_image.dart';
 import '../dialogs/journal_dialog.dart';
 import '../theme/app_theme.dart';
 
@@ -14,6 +16,10 @@ class JournalDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final entry = context.watch<AppState>().journalEntries.firstWhere(
+      (item) => item.id == this.entry.id,
+      orElse: () => this.entry,
+    );
     final title = entry.title.trim().isEmpty
         ? 'Без названия'
         : entry.title.trim();
@@ -183,8 +189,6 @@ class _ImageThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final file = File(path);
-
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadii.l),
       child: InkWell(
@@ -201,7 +205,7 @@ class _ImageThumb extends StatelessWidget {
                   child: InteractiveViewer(
                     minScale: 0.8,
                     maxScale: 4,
-                    child: Image.file(file, fit: BoxFit.contain),
+                    child: JournalImage(path: path, fit: BoxFit.contain),
                   ),
                 ),
               ),
@@ -216,7 +220,7 @@ class _ImageThumb extends StatelessWidget {
             border: Border.all(color: AppColors.border),
             borderRadius: BorderRadius.circular(AppRadii.l),
           ),
-          child: Image.file(file, fit: BoxFit.cover),
+          child: JournalImage(path: path),
         ),
       ),
     );

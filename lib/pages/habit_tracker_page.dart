@@ -31,9 +31,7 @@ class HabitTrackerPage extends StatelessWidget {
       ),
       body: SafeArea(
         child: habits.isEmpty
-            ? _EmptyHabits(
-                onAdd: () => showHabitDialog(context),
-              )
+            ? _EmptyHabits(onAdd: () => showHabitDialog(context))
             : ListView.separated(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -49,7 +47,9 @@ class HabitTrackerPage extends StatelessWidget {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => HabitDetailPage(habit: h)),
+                        MaterialPageRoute(
+                          builder: (_) => HabitDetailPage(habit: h),
+                        ),
                       );
                     },
                     child: Container(
@@ -89,7 +89,10 @@ class HabitTrackerPage extends StatelessWidget {
                                         h.title,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
                                               fontWeight: FontWeight.w900,
                                               color: AppColors.textPrimary,
                                             ),
@@ -114,9 +117,15 @@ class HabitTrackerPage extends StatelessWidget {
                                       color: const Color(0xFFF59E0B),
                                     ),
                                     _ChipPill(
-                                      icon: doneToday ? Icons.check_rounded : Icons.circle_outlined,
-                                      label: doneToday ? 'Сегодня выполнено' : 'Сегодня не отмечено',
-                                      color: doneToday ? const Color(0xFF10B981) : AppColors.textMuted,
+                                      icon: doneToday
+                                          ? Icons.check_rounded
+                                          : Icons.circle_outlined,
+                                      label: doneToday
+                                          ? 'Сегодня выполнено'
+                                          : 'Сегодня не отмечено',
+                                      color: doneToday
+                                          ? const Color(0xFF10B981)
+                                          : AppColors.textMuted,
                                       filled: doneToday,
                                     ),
                                   ],
@@ -143,11 +152,14 @@ class HabitTrackerPage extends StatelessWidget {
                                   onChanged: (_) async {
                                     final wasDone = doneToday;
                                     await st.toggleHabitDay(h, today);
+                                    if (!context.mounted) return;
                                     if (!wasDone && h.isDoneOn(today)) {
                                       ScaffoldMessenger.of(context)
                                         ..clearSnackBars()
                                         ..showSnackBar(
-                                          const SnackBar(content: Text('+2 XP за привычку!')),
+                                          const SnackBar(
+                                            content: Text('+2 XP за привычку!'),
+                                          ),
                                         );
                                     }
                                   },
@@ -167,8 +179,13 @@ class HabitTrackerPage extends StatelessWidget {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: IconButton(
-                                  icon: const Icon(Icons.edit_rounded, size: 20, color: AppColors.textMuted),
-                                  onPressed: () => showHabitDialog(context, habit: h),
+                                  icon: const Icon(
+                                    Icons.edit_rounded,
+                                    size: 20,
+                                    color: AppColors.textMuted,
+                                  ),
+                                  onPressed: () =>
+                                      showHabitDialog(context, habit: h),
                                 ),
                               ),
                             ],
@@ -196,14 +213,26 @@ class _Lives extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.redAccent.withAlpha((0.10 * 255).round()),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.redAccent.withAlpha((0.18 * 255).round())),
+          border: Border.all(
+            color: Colors.redAccent.withAlpha((0.18 * 255).round()),
+          ),
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.favorite_border_rounded, size: 16, color: Colors.redAccent),
+            Icon(
+              Icons.favorite_border_rounded,
+              size: 16,
+              color: Colors.redAccent,
+            ),
             SizedBox(width: 6),
-            Text('0', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.textPrimary)),
+            Text(
+              '0',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: AppColors.textPrimary,
+              ),
+            ),
           ],
         ),
       );
@@ -214,7 +243,9 @@ class _Lives extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.redAccent.withAlpha((0.10 * 255).round()),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.redAccent.withAlpha((0.18 * 255).round())),
+        border: Border.all(
+          color: Colors.redAccent.withAlpha((0.18 * 255).round()),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -223,7 +254,10 @@ class _Lives extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             '$lives',
-            style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.textPrimary),
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: AppColors.textPrimary,
+            ),
           ),
         ],
       ),
@@ -246,8 +280,12 @@ class _ChipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = filled ? color.withAlpha((0.14 * 255).round()) : AppColors.pageBg;
-    final bd = filled ? color.withAlpha((0.22 * 255).round()) : AppColors.border;
+    final bg = filled
+        ? color.withAlpha((0.14 * 255).round())
+        : AppColors.pageBg;
+    final bd = filled
+        ? color.withAlpha((0.22 * 255).round())
+        : AppColors.border;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -263,7 +301,11 @@ class _ChipPill extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: AppColors.textPrimary),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              color: AppColors.textPrimary,
+            ),
           ),
         ],
       ),
@@ -297,20 +339,30 @@ class _EmptyHabits extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.accent.withAlpha((0.12 * 255).round()),
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: AppColors.accent.withAlpha((0.18 * 255).round())),
+                border: Border.all(
+                  color: AppColors.accent.withAlpha((0.18 * 255).round()),
+                ),
               ),
-              child: const Icon(Icons.track_changes_rounded, color: AppColors.accent),
+              child: const Icon(
+                Icons.track_changes_rounded,
+                color: AppColors.accent,
+              ),
             ),
             const SizedBox(height: 14),
             Text(
               'Привычек пока нет',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             const Text(
               'Создай привычку и отмечай выполнение каждый день — так будет расти серия и XP.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(

@@ -1,6 +1,7 @@
 // lib/services/notification_service.dart
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/foundation.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -15,10 +16,14 @@ class NotificationService {
 
   bool _initialized = false;
   bool get isInitialized => _initialized;
+  static bool get isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Инициализация сервиса уведомлений
   Future<void> init() async {
-    if (_initialized) return;
+    if (_initialized || !isSupported) return;
 
     try {
       tz.initializeTimeZones();

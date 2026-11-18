@@ -18,7 +18,9 @@ class AppState extends ChangeNotifier {
   final Box<Map> _analyticsBox = Hive.box<Map>('analytics_events');
   final Box<TaskList> _listsBox = Hive.box<TaskList>('task_lists');
   final Box<Habit> _habitsBox = Hive.box<Habit>('habits');
-  final Box<JournalEntry> _journalBox = Hive.box<JournalEntry>('journal_entries');
+  final Box<JournalEntry> _journalBox = Hive.box<JournalEntry>(
+    'journal_entries',
+  );
   final Box<Achievement> _achBox = Hive.box<Achievement>('achievements');
 
   // ===== XP и внутренняя валюта =====
@@ -45,7 +47,8 @@ class AppState extends ChangeNotifier {
     xpSpent = _settingsBox.get('xpSpent', defaultValue: 0) as int;
     coins = _settingsBox.get('coins', defaultValue: 0) as int;
     isDarkMode = _settingsBox.get('isDarkMode', defaultValue: false) as bool;
-    notificationsEnabled = _settingsBox.get('notificationsEnabled', defaultValue: true) as bool;
+    notificationsEnabled =
+        _settingsBox.get('notificationsEnabled', defaultValue: true) as bool;
 
     _loadSettings();
     _loadFromHive();
@@ -601,47 +604,70 @@ class AppState extends ChangeNotifier {
 
   void setUser(String? login) {
     currentUser = login;
-    _loadSettings();
     notifyListeners();
   }
 
   void addXp(int amount) {
     xpEarned += amount;
-    _settingsBox.put('xpEarned', xpEarned);
+    _saveSettings();
     _checkAchievements();
     notifyListeners();
   }
 
-  String _prefixed(String key) {
-    final prefix = currentUser ?? 'guest';
-    return '${prefix}_$key';
-  }
-
   void _loadSettings() {
-    xpEarned = _settingsBox.get(_prefixed('xpEarned'), defaultValue: 0) as int;
-    xpSpent = _settingsBox.get(_prefixed('xpSpent'), defaultValue: 0) as int;
-    coins = _settingsBox.get(_prefixed('coins'), defaultValue: 0) as int;
-    isDarkMode = _settingsBox.get(_prefixed('isDarkMode'), defaultValue: false) as bool;
-    notificationsEnabled = _settingsBox.get(_prefixed('notificationsEnabled'), defaultValue: true) as bool;
+    final migrated = _settingsBox.get('workspaceSettingsVersion') == 1;
+    dynamic read(String key, dynamic fallback) {
+      if (migrated) return _settingsBox.get(key, defaultValue: fallback);
+      return _settingsBox.get(
+        '${currentUser ?? 'guest'}_$key',
+        defaultValue: _settingsBox.get(
+          'guest_$key',
+          defaultValue: _settingsBox.get(key, defaultValue: fallback),
+        ),
+      );
+    }
+
+    xpEarned = read('xpEarned', 0) as int;
+    // Earlier XP boosters wrote to the unprefixed key while other rewards
+    // used profile keys. Keep the largest known earned total on migration.
+    if (!migrated)
+      xpEarned = max(
+        xpEarned,
+        _settingsBox.get('xpEarned', defaultValue: 0) as int,
+      );
+    xpSpent = read('xpSpent', 0) as int;
+    coins = read('coins', 0) as int;
+    isDarkMode = read('isDarkMode', false) as bool;
+    notificationsEnabled = read('notificationsEnabled', true) as bool;
+    purchasedItemIds
+      ..clear()
+      ..addAll(
+        (read('purchasedItemIds', <String>[]) as List).whereType<String>(),
+      );
+    if (!migrated) _saveSettings();
   }
 
   void _saveSettings() {
-    _settingsBox.put(_prefixed('xpEarned'), xpEarned);
-    _settingsBox.put(_prefixed('xpSpent'), xpSpent);
-    _settingsBox.put(_prefixed('coins'), coins);
-    _settingsBox.put(_prefixed('isDarkMode'), isDarkMode);
-    _settingsBox.put(_prefixed('notificationsEnabled'), notificationsEnabled);
+    _settingsBox.putAll({
+      'workspaceSettingsVersion': 1,
+      'xpEarned': xpEarned,
+      'xpSpent': xpSpent,
+      'coins': coins,
+      'isDarkMode': isDarkMode,
+      'notificationsEnabled': notificationsEnabled,
+      'purchasedItemIds': purchasedItemIds.toList(),
+    });
   }
 
   void toggleDarkMode(bool value) {
     isDarkMode = value;
-    _settingsBox.put(_prefixed('isDarkMode'), value);
+    _saveSettings();
     notifyListeners();
   }
 
   void toggleNotifications(bool value) {
     notificationsEnabled = value;
-    _settingsBox.put(_prefixed('notificationsEnabled'), value);
+    _saveSettings();
     notifyListeners();
   }
 
@@ -653,7 +679,11 @@ class AppState extends ChangeNotifier {
       if (l.id == inboxId) return l;
     }
     // На всякий случай (если вызвали до _loadFromHive)
-    final fallback = TaskList(id: inboxId, name: 'Inbox', color: Colors.deepPurple);
+    final fallback = TaskList(
+      id: inboxId,
+      name: 'Inbox',
+      color: Colors.deepPurple,
+    );
     return fallback;
   }
 
@@ -675,7 +705,6 @@ class AppState extends ChangeNotifier {
     return currentList;
   }
 
-
   void _loadFromHive() {
     lists
       ..clear()
@@ -684,7 +713,11 @@ class AppState extends ChangeNotifier {
     // 1) гарантируем Inbox
     final hasInbox = lists.any((l) => l.id == inboxId);
     if (!hasInbox) {
-      final inbox = TaskList(id: inboxId, name: 'Inbox', color: Colors.deepPurple);
+      final inbox = TaskList(
+        id: inboxId,
+        name: 'Inbox',
+        color: Colors.deepPurple,
+      );
       _listsBox.put(inbox.id, inbox);
       lists.insert(0, inbox);
     }
@@ -819,9 +852,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteList(int i) async {
-    final list = lists.removeAt(i);
+    final list = lists[i];
+    if (list.id == inboxId) throw StateError('Inbox нельзя удалить.');
     await _listsBox.delete(list.id);
-    if (selectedListIndex >= lists.length) selectedListIndex = max(0, lists.length - 1);
+    lists.removeAt(i);
+    if (selectedListIndex > i) selectedListIndex--;
+    if (selectedListIndex >= lists.length)
+      selectedListIndex = max(0, lists.length - 1);
     notifyListeners();
   }
 
@@ -835,6 +872,7 @@ class AppState extends ChangeNotifier {
         }
       }
     }
+    t.listId = target.id;
     target.tasks.insert(0, t);
     await _listsBox.put(target.id, target);
     notifyListeners();
@@ -1013,13 +1051,14 @@ class AppState extends ChangeNotifier {
   List<Task> get pending => currentList.tasks.where((t) => !t.isDone).toList();
   List<Task> get completed => currentList.tasks.where((t) => t.isDone).toList();
 
-  List<Task> tasksForDay(DateTime day) =>
-      currentList.tasks.where((t) => t.date != null && isSameDay(t.date!, day)).toList();
+  List<Task> tasksForDay(DateTime day) => currentList.tasks
+      .where((t) => t.date != null && isSameDay(t.date!, day))
+      .toList();
 
   int get totalCompleted => lists.fold<int>(
-        0,
-        (sum, l) => sum + l.tasks.where((t) => t.isDone).length,
-      );
+    0,
+    (sum, l) => sum + l.tasks.where((t) => t.isDone).length,
+  );
 
   // ================== Достижения ==================
 
@@ -1035,7 +1074,11 @@ class AppState extends ChangeNotifier {
           break;
         case AchievementType.habitStreak:
           if (a.requiredHabitStreak != null &&
-              habits.any((h) => _calculateStreak(h, DateTime.now()) >= a.requiredHabitStreak!)) {
+              habits.any(
+                (h) =>
+                    _calculateStreak(h, DateTime.now()) >=
+                    a.requiredHabitStreak!,
+              )) {
             a.isUnlocked = true;
             _achBox.put(a.id, a);
           }
@@ -1052,7 +1095,7 @@ class AppState extends ChangeNotifier {
 
   // ================== XP и уровни ==================
 
-  int get xpBalance => xpEarned - xpSpent;
+  int get xpBalance => max(0, xpEarned - xpSpent);
 
   int get xpInLevel {
     int xp = xpEarned;
@@ -1124,6 +1167,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool exchangeXpForCoins(int coinCount) {
+    if (coinCount <= 0) return false;
     final cost = coinCount * 10;
     if (xpBalance < cost) return false;
     xpSpent += cost;
@@ -1134,9 +1178,22 @@ class AppState extends ChangeNotifier {
   }
 
   bool purchaseItem(String id, int price) {
-    if (coins < price || purchasedItemIds.contains(id)) return false;
+    if (price <= 0 || coins < price || purchasedItemIds.contains(id))
+      return false;
+    if (id != 'xp_booster' && id != 'extra_life') return false;
+    if (id == 'extra_life' && !habits.any((habit) => habit.lives < 3))
+      return false;
     coins -= price;
-    purchasedItemIds.add(id);
+    if (id == 'xp_booster') {
+      purchasedItemIds.add(id);
+      xpEarned += 50;
+      _checkAchievements();
+    } else {
+      for (final habit in habits.where((habit) => habit.lives < 3)) {
+        habit.lives++;
+        _habitsBox.put(habit.id, habit);
+      }
+    }
     _saveSettings();
     notifyListeners();
     return true;
@@ -1148,13 +1205,18 @@ class AppState extends ChangeNotifier {
 
   Future<void> addHabit(Habit h) async {
     h.lives = 3;
-    h.lastMissCheck = null;
+    h.lastMissCheck = DateUtils.dateOnly(DateTime.now());
     await _habitsBox.put(h.id, h);
     habits.add(h);
     notifyListeners();
   }
 
-  Future<void> updateHabit(Habit h, {required String title, Color? color, IconData? icon}) async {
+  Future<void> updateHabit(
+    Habit h, {
+    required String title,
+    Color? color,
+    IconData? icon,
+  }) async {
     h.title = title;
     if (color != null) h.color = color;
     if (icon != null) h.icon = icon;
@@ -1169,30 +1231,37 @@ class AppState extends ChangeNotifier {
   }
 
   void applyDailyHabitPenalties() {
-    final today = DateTime.now();
-    final yesterday =
-        DateTime(today.year, today.month, today.day).subtract(const Duration(days: 1));
-
-    for (var h in habits) {
-      if (h.lastMissCheck == null || !isSameDay(h.lastMissCheck!, today)) {
-        if (!h.isDoneOn(yesterday)) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    var settingsChanged = false;
+    for (final h in habits) {
+      if (isSameDay(h.lastMissCheck, today)) continue;
+      var day = h.lastMissCheck == null
+          ? today
+          : DateUtils.dateOnly(h.lastMissCheck!);
+      while (day.isBefore(today)) {
+        if (!h.isDoneOn(day)) {
           h.lives = max(h.lives - 1, 0);
           if (h.lives == 0) {
             xpEarned = 0;
-            _settingsBox.put('xpEarned', xpEarned);
+            settingsChanged = true;
             h.lives = 3;
           }
         }
-        h.lastMissCheck = today;
-        _habitsBox.put(h.id, h);
+        day = DateTime(day.year, day.month, day.day + 1);
       }
+      h.lastMissCheck = today;
+      _habitsBox.put(h.id, h);
     }
+    if (settingsChanged) _saveSettings();
     notifyListeners();
   }
 
   Future<void> toggleHabitDay(Habit h, DateTime day) async {
     final today = DateTime.now();
     final targetDay = DateTime(day.year, day.month, day.day);
+    if (targetDay.isAfter(DateUtils.dateOnly(today))) {
+      throw ArgumentError('Нельзя отмечать привычку за будущий день.');
+    }
     final wasDone = h.isDoneOn(targetDay);
 
     h.toggleDay(targetDay);
@@ -1203,8 +1272,12 @@ class AppState extends ChangeNotifier {
         xpEarned += 2;
         _saveSettings();
         final streak = _calculateStreak(h, targetDay);
-        if (streak > 0 && streak % 7 == 0) {
+        final bonusKey = 'habit_bonus_${h.id}_${targetDay.toIso8601String()}';
+        if (streak > 0 &&
+            streak % 7 == 0 &&
+            _settingsBox.get(bonusKey) != true) {
           coins += 1;
+          _settingsBox.put(bonusKey, true);
           _saveSettings();
         }
       } else if (wasDone && !nowDone) {
@@ -1214,6 +1287,7 @@ class AppState extends ChangeNotifier {
     }
 
     await _habitsBox.put(h.id, h);
+    _checkAchievements();
     notifyListeners();
   }
 
@@ -1222,45 +1296,75 @@ class AppState extends ChangeNotifier {
     var d = DateTime(fromDay.year, fromDay.month, fromDay.day);
     while (h.isDoneOn(d)) {
       count++;
-      d = d.subtract(const Duration(days: 1));
+      d = DateTime(d.year, d.month, d.day - 1);
     }
     return count;
   }
 
-  int habitCurrentStreak(Habit h) => _calculateStreak(h, DateTime.now());
+  int habitCurrentStreak(Habit h) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    return _calculateStreak(
+      h,
+      h.isDoneOn(today)
+          ? today
+          : DateTime(today.year, today.month, today.day - 1),
+    );
+  }
 
   int habitCountThisMonth(Habit h) {
     final now = DateTime.now();
-    return h.completedDates.where((d) => d.year == now.year && d.month == now.month).length;
+    return h.completedDates
+        .where((d) => d.year == now.year && d.month == now.month)
+        .length;
   }
 
   // ================== Личный дневник ==================
 
   Future<void> addJournalEntry(JournalEntry entry) async {
+    await _journalBox.put(entry.id, entry);
     journalEntries.insert(0, entry);
     xpEarned += 3;
     _saveSettings();
-    await _journalBox.put(entry.id, entry);
     notifyListeners();
   }
 
-  Future<void> updateJournalEntry(JournalEntry entry,
-      {required String title, required String content}) async {
+  Future<void> updateJournalEntry(
+    JournalEntry entry, {
+    required String title,
+    required String content,
+    List<String>? imagePaths,
+  }) async {
+    final oldTitle = entry.title;
+    final oldContent = entry.content;
+    final oldImages = entry.imagePaths;
     entry.title = title;
     entry.content = content;
-    await _journalBox.put(entry.id, entry);
+    if (imagePaths != null) entry.imagePaths = List.of(imagePaths);
+    try {
+      await _journalBox.put(entry.id, entry);
+    } catch (_) {
+      entry.title = oldTitle;
+      entry.content = oldContent;
+      entry.imagePaths = oldImages;
+      rethrow;
+    }
     notifyListeners();
   }
 
   Future<void> deleteJournalEntry(JournalEntry entry) async {
-    journalEntries.remove(entry);
     await _journalBox.delete(entry.id);
+    journalEntries.remove(entry);
     notifyListeners();
   }
 
   int completedCountOn(DateTime day) => lists
       .expand((l) => l.tasks)
-      .where((t) => t.isDone && t.date != null && isSameDay(t.date!, day))
+      .where(
+        (t) =>
+            t.isDone &&
+            t.completedAt != null &&
+            isSameDay(t.completedAt!.toLocal(), day),
+      )
       .length;
 
   double averagePerDay() {
@@ -1289,7 +1393,10 @@ class AppState extends ChangeNotifier {
 
   List<Task> optimizeSchedule(List<Task> tasks, int capacityMinutes) {
     final available = tasks
-        .where((t) => !t.isDone && t.durationMinutes != null && t.durationMinutes! > 0)
+        .where(
+          (t) =>
+              !t.isDone && t.durationMinutes != null && t.durationMinutes! > 0,
+        )
         .toList();
 
     int calculateUrgency(DateTime? date) {
@@ -1304,7 +1411,10 @@ class AppState extends ChangeNotifier {
     }
 
     final n = available.length;
-    final dp = List.generate(n + 1, (_) => List<int>.filled(capacityMinutes + 1, 0));
+    final dp = List.generate(
+      n + 1,
+      (_) => List<int>.filled(capacityMinutes + 1, 0),
+    );
 
     for (var i = 1; i <= n; i++) {
       final task = available[i - 1];
