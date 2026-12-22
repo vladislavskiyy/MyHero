@@ -266,10 +266,7 @@ class _TaskSheetState extends State<_TaskSheet> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(
-        () => _aiError =
-            'Не удалось получить оценку. Проверьте подключение и попробуйте ещё раз.',
-      );
+      setState(() => _aiError = TaskAiService.describeError(error));
     } finally {
       if (mounted) setState(() => _isGeneratingSuggestion = false);
     }

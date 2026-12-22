@@ -130,85 +130,49 @@ class PlannerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final box = Hive.box('settings');
-    final hasSeenOnboarding =
-        box.get('seenOnboarding', defaultValue: false) as bool;
-
     return MaterialApp(
       title: 'MyHero',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
-      home: hasSeenOnboarding ? const MainPage() : const OnboardingPage(),
+      home: const OnboardingPage(),
       routes: appRoutes,
     );
   }
 }
 
-class OnboardingPage extends StatelessWidget {
+class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 
   @override
+  State<OnboardingPage> createState() => _OnboardingPageState();
+}
+
+class _OnboardingPageState extends State<OnboardingPage> {
+  late bool _workspaceReady =
+      AuthService.currentUser() != null ||
+      (Hive.box('settings').get('seenOnboarding') == true &&
+          AuthService.hasAccount());
+  late bool _showLogin = AuthService.hasAccount();
+
+  Future<void> _openWorkspace(String login) async {
+    await Hive.box('settings').put('seenOnboarding', true);
+    if (!mounted) return;
+    context.read<AppState>().setUser(login);
+    setState(() => _workspaceReady = true);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      AppColors.accent,
-                      AppColors.accent.withAlpha((0.72 * 255).round()),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: AppShadows.card,
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 52,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Добро пожаловать в MyHero',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Задачи, привычки и планирование дня. Данные сохраняются в этом браузере.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: 360,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    await Hive.box('settings').put('seenOnboarding', true);
-                    if (!context.mounted) return;
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MainPage()),
-                    );
-                  },
-                  child: const Text('Начать'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (_workspaceReady) return const MainPage();
+    return _showLogin
+        ? LoginPage(
+            onAuthenticated: _openWorkspace,
+            onSignup: () => setState(() => _showLogin = false),
+          )
+        : SignupPage(
+            onAuthenticated: _openWorkspace,
+            onLogin: () => setState(() => _showLogin = true),
+          );
   }
 }
 

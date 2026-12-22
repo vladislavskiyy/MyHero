@@ -90,8 +90,7 @@ class _AiCompanionPageState extends State<AiCompanionPage> {
         () => _messages.add(
           _ChatMessage(
             sender: _Sender.ai,
-            text:
-                'Не удалось получить ответ. Проверьте подключение к интернету и попробуйте ещё раз.',
+            text: TaskAiService.describeError(error),
           ),
         ),
       );

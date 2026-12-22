@@ -1,11 +1,72 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:flutter_application_1/models/task.dart';
 import 'package:flutter_application_1/services/task_ai_service.dart';
 
 void main() {
+  group('AI failure messages', () {
+    test(
+      'explains App Check throttling without suggesting immediate retries',
+      () {
+        for (final code in ['initial-throttle', 'throttled']) {
+          final message = TaskAiService.describeError(
+            FirebaseException(
+              plugin: 'app-check',
+              code: code,
+              message: 'App attestation failed. PRIVATE_DIAGNOSTIC',
+            ),
+          );
+          expect(message, contains('проверка безопасности'));
+          expect(message, contains('заблокированы'));
+          expect(message, isNot(contains('Проверьте подключение')));
+          expect(message, isNot(contains('PRIVATE_DIAGNOSTIC')));
+        }
+      },
+    );
+
+    test('distinguishes attestation rejection from a network failure', () {
+      final rejected = TaskAiService.describeError(
+        FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'fetch-status-error',
+          message: '403 PERMISSION_DENIED: App attestation failed.',
+        ),
+      );
+      final offline = TaskAiService.describeError(
+        FirebaseException(plugin: 'app-check', code: 'fetch-network-error'),
+      );
+      expect(rejected, contains('другой браузер'));
+      expect(offline, contains('подключение'));
+      expect(offline, contains('reCAPTCHA'));
+    });
+
+    test('distinguishes region, quota, missing setup and timeout failures', () {
+      expect(
+        TaskAiService.describeError(UnsupportedUserLocation()),
+        contains('регионе'),
+      );
+      expect(
+        TaskAiService.describeError(QuotaExceeded('quota exceeded')),
+        contains('Лимит'),
+      );
+      expect(
+        TaskAiService.describeError(
+          StateError('Missing WEB_RECAPTCHA_ENTERPRISE_SITE_KEY'),
+        ),
+        contains('не настроен'),
+      );
+      expect(
+        TaskAiService.describeError(TimeoutException('timeout')),
+        contains('не ответил вовремя'),
+      );
+    });
+  });
+
   late Directory tempDir;
 
   setUpAll(() async {

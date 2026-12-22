@@ -9,7 +9,10 @@ import '../theme/app_theme.dart';
 
 class LoginPage extends StatefulWidget {
   static const routeName = '/login';
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onAuthenticated, this.onSignup});
+
+  final Future<void> Function(String login)? onAuthenticated;
+  final VoidCallback? onSignup;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -20,7 +23,15 @@ class _LoginPageState extends State<LoginPage> {
   final _passCtrl = TextEditingController();
   bool _loading = false;
 
+  @override
+  void dispose() {
+    _loginCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit() async {
+    if (_loading) return;
     final login = _loginCtrl.text.trim();
     final pass = _passCtrl.text;
     setState(() => _loading = true);
@@ -28,6 +39,11 @@ class _LoginPageState extends State<LoginPage> {
       await AuthService.signIn(login, pass);
 
       if (!mounted) return;
+      final onAuthenticated = widget.onAuthenticated;
+      if (onAuthenticated != null) {
+        await onAuthenticated(login);
+        return;
+      }
       context.read<AppState>().setUser(login);
       final navigator = Navigator.of(context);
       if (navigator.canPop()) {
@@ -52,8 +68,9 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: AppColors.pageBg,
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.all(24),
           child: Container(
+            constraints: const BoxConstraints(maxWidth: 432),
             decoration: AppDecorations.card(radius: AppRadii.xl),
             child: Padding(
               padding: const EdgeInsets.all(24),
@@ -80,6 +97,8 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 24),
                   TextField(
                     controller: _loginCtrl,
+                    enabled: !_loading,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: 'Логин',
                       prefixIcon: Icon(Icons.person),
@@ -88,7 +107,9 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   TextField(
                     controller: _passCtrl,
+                    enabled: !_loading,
                     obscureText: true,
+                    onSubmitted: (_) => _submit(),
                     decoration: const InputDecoration(
                       labelText: 'Пароль',
                       prefixIcon: Icon(Icons.lock),
@@ -115,10 +136,11 @@ class _LoginPageState extends State<LoginPage> {
                   TextButton(
                     onPressed: _loading
                         ? null
-                        : () => Navigator.pushReplacementNamed(
-                            context,
-                            SignupPage.routeName,
-                          ),
+                        : widget.onSignup ??
+                              () => Navigator.pushReplacementNamed(
+                                context,
+                                SignupPage.routeName,
+                              ),
                     child: const Text('Ещё нет аккаунта? Регистрация'),
                   ),
                 ],

@@ -25,7 +25,14 @@ class AuthService {
     return box.get(_sessionKey);
   }
 
-  static Future<void> signUp(String login, String password) async {
+  static bool hasAccount() =>
+      Hive.box<String>(_boxName).keys.any((key) => key != _sessionKey);
+
+  static Future<void> signUp(
+    String login,
+    String password, {
+    bool signIn = false,
+  }) async {
     login = _login(login);
     if (password.isEmpty) throw ArgumentError('Введите пароль.');
     final box = Hive.box<String>(_boxName);
@@ -33,7 +40,7 @@ class AuthService {
       throw Exception('Пользователь $login уже зарегистрирован');
     }
     final hash = sha256.convert(utf8.encode(password)).toString();
-    await box.put(login, hash);
+    await box.putAll({login: hash, if (signIn) _sessionKey: login});
   }
 
   static Future<void> signIn(String login, String password) async {

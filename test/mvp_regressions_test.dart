@@ -400,16 +400,66 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('onboarding is remembered for subsequent launches', (
-    tester,
-  ) async {
-    await showPage(tester, const OnboardingPage(), size: const Size(1200, 900));
+  Future<void> submitCredentials(WidgetTester tester, String button) async {
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'pilot-tester');
+    await tester.enterText(fields.at(1), 'pilot-test-password');
     await tester.runAsync(() async {
-      await tester.tap(find.byType(ElevatedButton));
+      await tester.tap(find.widgetWithText(ElevatedButton, button));
+      await Hive.box<String>('authBox').flush();
       await Hive.box('settings').flush();
     });
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('onboarding registers and signs in a new participant', (
+    tester,
+  ) async {
+    await showPage(tester, const OnboardingPage(), size: const Size(1200, 900));
+    expect(find.byType(MainPage), findsNothing);
+    await tester.tap(find.text('Зарегистрироваться'));
+    await tester.pumpAndSettle();
+    expect(find.text('Введите логин и пароль'), findsOneWidget);
+    expect(AuthService.currentUser(), isNull);
+
+    await submitCredentials(tester, 'Зарегистрироваться');
+    expect(find.byType(MainPage), findsOneWidget);
+    expect(state.currentUser, 'pilot-tester');
     expect(Hive.box('settings').get('seenOnboarding'), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(reopen);
+    await showPage(tester, const OnboardingPage(), size: const Size(1200, 900));
+    expect(find.byType(MainPage), findsOneWidget);
+    expect(state.currentUser, 'pilot-tester');
+  });
+
+  testWidgets('onboarding registers an existing guest without losing tasks', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await Hive.box('settings').put('seenOnboarding', true);
+      await state.addTaskToInbox(
+        Task(id: 'pilot-task', title: 'Пилотная задача'),
+      );
+    });
+    await showPage(tester, const OnboardingPage(), size: const Size(1200, 900));
+    expect(find.byType(MainPage), findsNothing);
+    await submitCredentials(tester, 'Зарегистрироваться');
+    expect(find.byType(MainPage), findsOneWidget);
+    expect(state.taskById('pilot-task')?.title, 'Пилотная задача');
+  });
+
+  testWidgets('onboarding can sign in to a previously created account', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => AuthService.signUp('pilot-tester', 'pilot-test-password'),
+    );
+    await showPage(tester, const OnboardingPage(), size: const Size(1200, 900));
+    await submitCredentials(tester, 'Войти');
+    expect(find.byType(MainPage), findsOneWidget);
+    expect(state.currentUser, 'pilot-tester');
   });
 
   testWidgets(

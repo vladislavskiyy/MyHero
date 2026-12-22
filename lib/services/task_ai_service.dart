@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/foundation.dart';
 
 import '../firebase_runtime_config.dart';
@@ -66,6 +68,50 @@ class TaskAiSuggestion {
 }
 
 class TaskAiService {
+  static String describeError(Object error) {
+    if (error is FirebaseException &&
+        const {
+          'app-check',
+          'firebase_app_check',
+          'firebase-app-check',
+        }.contains(error.plugin)) {
+      if (const {'initial-throttle', 'throttled'}.contains(error.code)) {
+        return 'Gemini временно недоступен: проверка безопасности браузера '
+            'не пройдена, повторные запросы заблокированы. Попробуйте позже.';
+      }
+      if (error.code == 'fetch-network-error') {
+        return 'Не удалось выполнить проверку безопасности. '
+            'Проверьте подключение и доступность reCAPTCHA в браузере.';
+      }
+      return 'Gemini недоступен: не удалось пройти проверку безопасности. '
+          'Попробуйте позже или используйте другой браузер.';
+    }
+    if (error is UnsupportedUserLocation) {
+      return 'Gemini недоступен в вашем регионе.';
+    }
+    if (error is QuotaExceeded) {
+      return 'Лимит запросов Gemini исчерпан. Попробуйте позже.';
+    }
+    if (error is InvalidApiKey || error is ServiceApiNotEnabled) {
+      return 'Gemini не настроен в этой версии приложения.';
+    }
+    if (error is StateError &&
+        error.message.contains('WEB_RECAPTCHA_ENTERPRISE_SITE_KEY')) {
+      return 'Gemini не настроен в этой веб-версии приложения.';
+    }
+    if (error is TimeoutException) {
+      return 'Gemini не ответил вовремя. Попробуйте позже.';
+    }
+    if (error is FormatException) {
+      return 'Gemini вернул некорректный или пустой ответ. Попробуйте ещё раз.';
+    }
+    if (error is UnsupportedError) {
+      return 'AI-помощник доступен в Android и веб-версии приложения.';
+    }
+    return 'Не удалось получить ответ Gemini. Попробуйте позже. '
+        'Если ошибка повторяется, проверьте подключение.';
+  }
+
   static final _model = _createTaskModel('gemini-3.8-flash');
   static final _fallbackTaskModel = _createTaskModel('gemini-3.5-flash-lite');
   static final _companionModel = FirebaseAI.googleAI().generativeModel(
